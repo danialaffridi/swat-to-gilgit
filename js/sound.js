@@ -1,0 +1,138 @@
+// Engine sound for every vehicle: short loops cut from recordings of real engines, matched to its cylinder count, idle and redline.
+// If a recording cannot be loaded, the same engine is built pulse by pulse instead (engineLoop).
+
+// at crank angles (degrees of 720) and exhaust bank of each firing
+const even = (n, bank = [0]) => Array.from({ length: n }, (_, i) => [720 / n * i, bank[i % bank.length]]);
+const I3 = even(3), I4 = even(4), I6 = even(6), V6 = even(6, [0, 1]), V8 = even(8, [0, 1, 0, 0, 1, 0, 1, 1]), ONE = [[0, 0]];
+// n label, f firing, cc, idle, red (rpm), pipe exhaust length m, mute silencer cut-off Hz, rough uneven cylinders, tick valve/injector noise,
+// diesel, turbo whistle, grit, body [Hz, gain] resonances, box gearbox type and gears, horn [Hz...], lv loudness
+const E = (n, f, cc, idle, red, o) => ({ n, f, cc, idle, red, pipe: 3.2, mute: 900, rough: .1, tick: .25, diesel: 0, turbo: 0, grit: 0, body: [[180, .5], [420, .3]], box: 'man', gears: 5, horn: [430, 540], lv: 1, split: .06, ...o });
+export const ENGINES = {
+  alto: E('660cc turbo, 3 cylinder', I3, 658, 950, 8500, { pipe: 2.5, mute: 1100, rough: .2, body: [[260, .6], [610, .35]], turbo: .3, horn: [460], lv: .9 }),
+  mehran: E('800cc, 3 cylinder', I3, 796, 850, 6000, { pipe: 2.3, mute: 1500, rough: .38, tick: .55, body: [[210, .7], [760, .45]], gears: 4, horn: [400], lv: 1.05 }),
+  cultus: E('1.0L, 4 cylinder', I4, 993, 850, 6500, { pipe: 2.7, mute: 950, rough: .2, body: [[190, .6], [520, .3]], horn: [420] }),
+  wagonr: E('1.0L, 3 cylinder', I3, 998, 850, 6400, { pipe: 2.8, mute: 1050, rough: .24, tick: .32, body: [[170, .7], [470, .35]], horn: [440] }),
+  swift: E('1.2L, 4 cylinder', I4, 1197, 750, 6500, { pipe: 2.9, mute: 1050, body: [[230, .5], [560, .35]], box: 'cvt', horn: [420, 500] }),
+  vitz: E('1.0L, 3 cylinder', I3, 996, 900, 6300, { pipe: 2.8, mute: 780, rough: .16, body: [[200, .5], [440, .25]], box: 'cvt', horn: [410] , lv: .9 }),
+  corolla: E('1.3L, 4 cylinder', I4, 1295, 750, 6200, { pipe: 3.5, mute: 760, rough: .06, body: [[160, .5], [380, .3]], horn: [400, 500] }),
+  yaris: E('1.5L, 4 cylinder', I4, 1496, 720, 6400, { pipe: 3.3, mute: 820, rough: .07, body: [[185, .5], [430, .3]], box: 'cvt', horn: [420, 510], lv: .95 }),
+  city: E('1.5L i-VTEC, 4 cylinder', I4, 1497, 700, 6900, { pipe: 3.1, mute: 1150, rough: .05, tick: .3, body: [[215, .5], [640, .4]], box: 'cvt', horn: [440, 550] }),
+  civic: E('1.5L turbo, 4 cylinder', I4, 1498, 720, 6700, { pipe: 3.3, mute: 1300, rough: .05, turbo: .4, grit: .25, body: [[170, .6], [520, .45]], box: 'cvt', horn: [430, 540], lv: 1.05 }),
+  markx: E('2.5L turbo, inline 6', I6, 2492, 700, 7000, { pipe: 3.6, mute: 1500, rough: .05, tick: .15, grit: .2, turbo: .7, pop: .5, body: [[150, .6], [390, .5], [900, .2]], gears: 5, horn: [390, 490], lv: 1.05 }),
+  grande: E('1.8L, 4 cylinder', I4, 1798, 700, 6500, { pipe: 3.4, mute: 900, rough: .05, body: [[170, .5], [400, .3]], box: 'cvt', horn: [410, 510] }),
+  camry: E('2.5L, 4 cylinder', I4, 2487, 680, 6600, { pipe: 3.5, mute: 1000, rough: .05, body: [[150, .6], [400, .35]], box: 'auto', gears: 8, horn: [400, 500], lv: 1.05 }),
+  haval: E('2.0L turbo, 4 cylinder', I4, 1998, 720, 6200, { pipe: 3.5, mute: 950, rough: .07, turbo: .5, body: [[140, .6], [390, .3]], box: 'auto', gears: 7, horn: [390, 490], lv: 1.05 }),
+  typer: E('2.0L VTEC turbo, 4 cylinder', I4, 1996, 800, 7000, { pipe: 3.0, mute: 2200, rough: .06, turbo: .9, grit: .6, pop: .9, body: [[180, .7], [560, .6]], gears: 6, horn: [430, 540], lv: 1.25 }),
+  r34: E('2.6L twin turbo, inline 6 (RB26)', I6, 2568, 850, 8000, { pipe: 3.0, mute: 3000, rough: .06, turbo: 1, grit: .9, pop: .9, body: [[150, .8], [500, .8], [1300, .4]], gears: 6, horn: [410, 510], lv: 1.35 }),
+  p911: E('3.7L twin turbo, flat 6', V6, 3745, 780, 7200, { pipe: 2.6, mute: 3000, rough: .08, turbo: .8, grit: .9, pop: 1, body: [[160, .8], [520, .8], [1200, .4]], box: 'auto', gears: 8, horn: [440, 550], lv: 1.35 }),
+  rs6: E('4.0L twin turbo V8', V8, 3996, 650, 6800, { pipe: 3.6, mute: 2300, split: .16, rough: .1, turbo: .8, grit: .8, pop: 1, body: [[95, 1], [280, .7], [700, .3]], box: 'auto', gears: 8, horn: [400, 500], lv: 1.35 }),
+  mustang: E('5.0L V8', V8, 4951, 700, 7000, { pipe: 3.3, mute: 2600, split: .24, rough: .14, grit: .9, pop: .8, body: [[85, 1], [240, .8], [620, .4]], gears: 6, horn: [370, 470], lv: 1.4 }),
+  gt3: E('6.2L race V8', V8, 6208, 1100, 7600, { pipe: 1.8, mute: 4200, split: .2, rough: .14, grit: 1, pop: 1, body: [[110, 1], [330, .9], [900, .6]], box: 'auto', gears: 6, horn: [420, 520], lv: 1.45 }),
+  sportage: E('2.0L, 4 cylinder', I4, 1999, 700, 6500, { pipe: 3.4, mute: 850, rough: .07, body: [[150, .6], [400, .3]], box: 'auto', gears: 6, horn: [410, 510] }),
+  tucson: E('2.0L, 4 cylinder', I4, 1999, 700, 6600, { pipe: 3.4, mute: 900, rough: .06, body: [[155, .6], [410, .3]], box: 'auto', gears: 6, horn: [420, 520] }),
+  fortuner: E('2.8L turbo diesel', I4, 2755, 750, 4400, { pipe: 3.9, mute: 900, rough: .14, tick: .3, diesel: .8, turbo: .5, body: [[110, .8], [310, .4]], box: 'auto', gears: 6, horn: [370, 460], lv: 1.1 }),
+  prado: E('2.4L, 4 cylinder', I4, 2366, 700, 5600, { pipe: 3.9, mute: 800, rough: .1, tick: .25, body: [[120, .8], [330, .35]], horn: [370, 470], lv: 1.05 }),
+  lc300: E('4.6L V8', V8, 4608, 620, 6000, { pipe: 4.2, split: .16, mute: 1150, rough: .1, tick: .12, grit: .3, body: [[85, .9], [240, .6], [560, .2]], box: 'auto', gears: 6, horn: [350, 440], lv: 1.2 }),
+  revo: E('2.8L turbo diesel', I4, 2755, 780, 4400, { pipe: 4.3, mute: 1050, rough: .18, tick: .35, diesel: 1, turbo: .6, body: [[120, .8], [350, .5]], box: 'auto', gears: 6, horn: [380, 470], lv: 1.15 }),
+  supra: E('3.0L turbo, inline 6', I6, 2998, 700, 6800, { pipe: 3.4, mute: 2300, rough: .04, tick: .1, turbo: .7, grit: .7, pop: 1, body: [[130, .8], [410, .7], [1050, .35]], box: 'auto', gears: 8, horn: [420, 520], lv: 1.25 }),
+  supra4: E('2JZ 3.0L twin turbo, inline 6', I6, 2997, 750, 7200, { pipe: 3.0, mute: 3000, rough: .07, tick: .15, turbo: 1, grit: 1, pop: .6, body: [[150, .8], [500, .8], [1300, .45]], gears: 6, horn: [410, 510], lv: 1.3 }),
+  bolan: E('800cc, 3 cylinder', I3, 796, 880, 5800, { pipe: 1.9, mute: 1800, rough: .42, tick: .7, body: [[240, .7], [880, .5]], gears: 4, horn: [390], lv: 1.1 }),
+  hiace: E('3.0L turbo diesel', I4, 2982, 750, 4300, { pipe: 4.0, mute: 1000, rough: .2, tick: .4, diesel: 1.1, turbo: .35, body: [[100, .9], [290, .5]], horn: [360, 450], lv: 1.15 }),
+  truck: E('7.7L diesel, inline 6', I6, 7684, 550, 2900, { pipe: 3.0, mute: 1300, rough: .22, tick: .4, diesel: 1.5, turbo: .7, grit: .4, body: [[75, 1], [210, .7], [480, .3]], gears: 6, tune: [[311, 0], [392, .14], [466, .28], [392, .42], [523, .56]], lv: 1.35 }),
+  bus: E('7.7L diesel, inline 6', I6, 7684, 580, 2800, { pipe: 4.5, mute: 1000, rough: .16, tick: .35, diesel: 1.3, turbo: .8, body: [[80, 1], [230, .6]], gears: 6, tune: [[392, 0], [311, .2], [392, .4]], lv: 1.3 }),
+  rick: E('200cc, 1 cylinder', ONE, 200, 1300, 5500, { pipe: .9, mute: 2600, rough: .3, tick: .5, body: [[330, .8], [1100, .5]], gears: 4, horn: [620], lv: .9 }),
+  bike: E('125cc, 1 cylinder', ONE, 124, 1500, 8500, { pipe: .8, mute: 3000, rough: .25, tick: .4, body: [[420, .7], [1500, .5]], gears: 4, horn: [680], lv: .7 }),
+};
+
+const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+export const RATE = 24000;
+// One seamless loop at a steady engine speed. load 1 = foot down, 0 = coasting. Returns { d: samples, rpm: exact speed }.
+export function engineLoop(id, rpm, load, dur = 1.1) {
+  const e = ENGINES[id], rnd = mulberry(id.length * 977 + e.cc * 31 + Math.round(rpm) * 7 + load), cyc = Math.max(4, Math.round(dur * rpm / 120)), n = Math.round(cyc * 120 / rpm * RATE), T = n / cyc, x = new Float32Array(n), hiss = new Float32Array(n), knock = new Float32Array(n);
+  const vol = Math.cbrt(e.cc / e.f.length / 400), hz = rpm / 120 * e.f.length, tau = Math.min(.0034 * vol, .42 / hz) * RATE, rise = Math.max(2, tau * (e.diesel ? .07 : .13)), gains = e.f.map(() => 1 - e.rough * rnd()), header = (.0009 + .0012 * vol) * RATE;
+  const put = (buf, at, len, fn) => { const a = Math.floor(at), fr = at - a; for (let k = 0; k < len; k++) buf[(((a + k) % n) + n) % n] += fn(k + 1 - fr); };
+  for (let c = 0; c < cyc; c++) e.f.forEach(([deg, bank], i) => {
+    const slow = 1 / (1 + rpm / 2200), jit = (rnd() - .5) * T * .012 * (.4 + e.rough * 3) * slow * (load ? 1 : 1.8), at = (c + deg / 720) * T + jit + bank * Math.min(header * e.split, T / e.f.length * e.split * .4) + i % 3 * header * .3 * e.rough, g = gains[i] * (bank ? 1 - e.split * .5 : 1) * (1 + (rnd() - .5) * (e.rough * .5 + .03) * (.4 + slow)) * (load ? 1 : .45 + (rnd() < .06 ? .3 : 0));
+    put(x, at, Math.ceil(tau * 6), k => g * (1 - Math.exp(-k / rise)) * (Math.exp(-k / tau) - .32 * Math.exp(-k / (tau * 2.6)) * Math.sin(k / tau)));
+    put(hiss, at, Math.ceil(tau * 5), k => g * Math.exp(-k / (tau * 1.7)));
+    if (e.diesel) { const a = e.diesel * (.6 + .7 * rnd()) * (load ? 1 : .8), w1 = 6.283 * (1150 + 250 * rnd()) / RATE, w2 = 6.283 * (2500 + 500 * rnd()) / RATE; put(knock, at - tau * .3, 260, k => a * (Math.sin(w1 * k) * Math.exp(-k / 46) + .7 * Math.sin(w2 * k) * Math.exp(-k / 26))); }
+    if (e.tick) { const w = 6.283 * (3300 + 900 * (i % 2)) / RATE, a = e.tick * (.5 + .5 * rnd()); for (const o of [.23, .61]) put(knock, at + o * T / e.f.length, 90, k => .35 * a * Math.sin(w * k) * Math.exp(-k / 14)); }
+  });
+  // pipe (open end reflects upside down), silencer, body resonances; run twice so that the loop joins without a click
+  const L = Math.max(8, Math.round(2 * e.pipe / 480 * RATE)), y = new Float32Array(n), a1 = 1 - Math.exp(-6.283 * e.mute * (load ? 1 : .62) * (1 + .5 * rpm / e.red) / RATE), res = e.body.map(([f, g]) => { const r = Math.exp(-Math.PI * f * .32 / RATE); return { a: 2 * r * Math.cos(6.283 * f / RATE), b: -r * r, k: (1 - r) * 2, g, p: 0, q: 0 }; }); let l1 = 0, l2 = 0, lp = 0, dc = 0, px = 0, nz = 0; const dl = new Float32Array(L);
+  for (let pass = 0, h = 0; pass < 3; pass++) for (let i = 0; i < n; i++) { const w = rnd() * 2 - 1; nz += (w - nz) * .45; const inp = x[i] + hiss[i] * nz * (load ? .2 : .1); lp += (dl[h] - lp) * .38; const p = inp - .46 * lp; dl[h] = p; h = (h + 1) % L; l1 += (p - l1) * a1; l2 += (l1 - l2) * a1; let o = l2 + (p - l1) * .05; for (const r of res) { const v = l1 * r.k + r.a * r.p + r.b * r.q; r.q = r.p; r.p = v; o += v * r.g; } dc = o - px + .9965 * dc; px = o; y[i] = dc; }
+  let sum = 0; for (let i = 0; i < n; i++) sum += y[i] * y[i]; let k = 1 / (Math.sqrt(sum / n) || 1); const gr = e.grit * (load ? 1 : .4); let kn = 0; for (let i = 0; i < n; i++) kn += knock[i] * knock[i]; const kk = (e.diesel ? .34 * Math.min(1.2, e.diesel) : .1 + e.tick * .12) / (Math.sqrt(kn / n) || 1) * (e.diesel ? 1 - .35 * rpm / e.red : .5 + .5 * rpm / e.red);
+  let pk = 0; for (let i = 0; i < n; i++) { let v = y[i] * k; if (gr) v = v * (1 - gr * .5) + Math.tanh(v * 2.2 + .25) * gr * .5; y[i] = v + knock[i] * kk; pk = Math.max(pk, Math.abs(y[i])); }
+  sum = 0; for (let i = 0; i < n; i++) sum += y[i] * y[i]; k = Math.min(.2 / Math.sqrt(sum / n), .95 / pk); for (let i = 0; i < n; i++) y[i] *= k;
+  // hide the join: blend the last 6 ms into what comes before the first sample
+  const m = 144; for (let i = 0; i < m; i++) { const t = (i + 1) / m; y[n - m + i] = y[n - m + i] * (1 - t * t) + t * t * (y[0] + (y[0] - y[1]) * (m - i)* .02); }
+  return { d: y, rpm: cyc * 120 * RATE / n };
+}
+const made = new Map(); const loop = (id, rpm, load) => { const k = id + rpm + load; let b = made.get(k); if (!b) made.set(k, b = engineLoop(id, rpm, load)); return b; };
+export const steps = id => { const e = ENGINES[id]; return [e.idle, e.idle + (e.red - e.idle) * .22, e.idle + (e.red - e.idle) * .55, e.red]; };
+
+// gearbox: engine speed from road speed, pedal and gear. In manual the driver picks the gear, and pull() says how well the engine pulls in it.
+const torque = x => x > 1 ? 0 : x < .12 ? .45 : Math.min(1, .5 + 1.35 * x - 1.05 * x * x + .12);
+export class Gearbox {
+  constructor(id, vmax) { this.id = id; this.e = ENGINES[id]; const n = this.n = this.e.box === 'cvt' ? 6 : this.e.gears, first = Math.max(id === 'rick' ? 4 : 8.5, vmax * (n > 6 ? .15 : .19)); this.top = Array.from({ length: n }, (_, i) => first * Math.pow(vmax * 1.03 / first, Math.pow(i / (n - 1), .86))); this.vmax = vmax; this.g = 1; this.rpm = this.e.idle; this.wait = 0; this.cut = 0; this.shifted = 0; this.manual = false; }
+  // +1 / -1; false when the box refuses
+  shift(d, v) { const g = this.g + d; if (g < 1 || g > this.n) return false; if (d < 0 && v > this.top[g - 1] * 1.03) return false; this.g = g; this.cut = this.e.gears > 6 ? .08 : .16; this.shifted = 1; return true; }
+  pull(v) { if (!this.manual) return 1; const f = g => torque(v / this.top[g - 1]) / this.top[g - 1]; let best = 0; for (let g = 1; g <= this.n; g++) best = Math.max(best, f(g)); const slow = Math.min(1, .16 + v / this.top[this.g - 1] * 2.6); return this.cut > 0 ? 0 : best ? f(this.g) / best * (this.g > 1 ? slow : 1) : 0; }
+  get limit() { return this.manual && this.rpm > this.e.red * .985; }
+  step(v, thr, dt, neutral) {
+    const e = this.e; let want; this.wait -= dt; this.cut = Math.max(0, this.cut - dt);
+    if (this.manual) { const r = v / this.top[this.g - 1]; want = r * e.red; if (this.g <= 2) want = Math.max(want, e.idle + (e.red - e.idle) * .28 * thr); if (r >= .995 && thr > .1) want = e.red * (.955 + .045 * Math.sin((this.lm = (this.lm || 0) + dt * 75))); if (this.cut > 0 && this.shifted) want = Math.min(e.red, want); }
+    else if (e.box === 'cvt') { const lo = Math.max(e.idle, v / this.vmax * e.red * .5), slip = e.idle + (e.red - e.idle) * (.13 + .7 * thr ** 1.3) * Math.min(1, .45 + v / 14); want = Math.max(lo, thr > .05 && v > .3 ? slip : lo); want = Math.min(want, Math.max(e.idle + 900 + thr * 1400, v / this.top[0] * e.red)); let g = 1; while (g < this.n && v > this.top[g - 1] * .72) g++; this.g = g; }
+    else { const r = e.red / this.top[this.g - 1], up = e.idle + (e.red - e.idle) * (.34 + .58 * thr), dn = e.idle + (e.red - e.idle) * (.1 + .3 * thr); if (this.wait <= 0) { if (v * r > up && this.g < e.gears) { this.g++; this.wait = .7; this.cut = e.box === 'man' ? .28 : .1; this.shifted = 1; } else if (this.g > 1 && v * r < dn && v * e.red / this.top[this.g - 2] < up * .96) { this.g--; this.wait = .45; this.cut = .12; } } want = v * e.red / this.top[this.g - 1]; const clutch = e.idle + (e.red - e.idle) * .3 * thr; if (this.g === 1) want = Math.max(want, clutch); }
+    if (neutral) want = e.idle + (e.red - e.idle) * thr * .8; want = Math.min(e.red, Math.max(e.idle, want)); const rate = (this.manual ? 14 : want > this.rpm ? 5.5 : e.box === 'cvt' ? 3 : 7) * dt; this.rpm += (want - this.rpm) * Math.min(1, rate); this.load += ((this.cut > 0 ? 0 : thr) - (this.load ||= 0)) * Math.min(1, dt * 9); return this.rpm;
+  }
+  load = 0;
+}
+
+/* ---------- recordings ---------- */
+const raw = new Map(), get = f => { let p = raw.get(f); if (!p) { p = fetch(`data/snd/${f}.json`).then(r => { if (!r.ok) throw new Error(f); return r.json(); }); p.catch(() => raw.delete(f)); raw.set(f, p); } return p; };
+const LUT = Float32Array.from({ length: 256 }, (_, b) => { const m = (b - 128) / 127; return Math.sign(m) * (256 ** Math.abs(m) - 1) / 255; });
+// one packed loop to an audio buffer; the ends are blended so that it repeats without a click
+function unpack(c, d, rate, smooth = 0) { const s = atob(d), n = s.length, x = new Float32Array(n); for (let i = 0; i < n; i++) x[i] = LUT[s.charCodeAt(i)]; if (smooth) for (let i = 0; i < smooth; i++) { const t = i / smooth; x[i] *= t; x[n - 1 - i] *= t; } const b = c.createBuffer(1, n, rate); b.copyToChannel(x, 0); return b; }
+const SAME = { tucson: 'sportage', haval: 'sportage', grande: 'corolla', camry: 'city' }; // four quiet 4-cylinder engines share a recording
+const banks = new Map(); export function bank(c, id) { const f = SAME[id] || id; let p = banks.get(f); if (!p) { p = get(f).then(q => q.loops.map(l => ({ f: l.f, b: unpack(c, l.d, q.rate) }))); p.catch(() => banks.delete(f)); banks.set(f, p); } return p; }
+export const river = c => get('river').then(q => unpack(c, q.loops[0].d, q.rate));
+// firing pulses per second at this engine speed, laid over the range that was recorded
+function place(e, L, rpm) { const hz = r => r / 120 * e.f.length, lo = hz(e.idle), hi = hz(e.red), a = Math.max(lo, L[0].f * .78), b = Math.min(hi, L[L.length - 1].f * 1.42), t = Math.log(hz(rpm) / lo) / Math.log(hi / lo); return a * (Math.max(a * 1.6, b) / a) ** Math.min(1.02, Math.max(0, t)); }
+
+// what the browser plays: neighbouring recordings cross-fade as the engine speeds up; lifting off closes the filter
+export class Engine {
+  constructor(c, out, id) {
+    this.c = c; this.id = id; this.e = ENGINES[id]; this.out = c.createGain(); this.out.gain.value = 0; this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.Q.value = .4; this.lp.frequency.value = 900; this.low = c.createBiquadFilter(); this.low.type = 'lowshelf'; this.low.frequency.value = 160; this.low.gain.value = 3; this.lp.connect(this.low).connect(this.out); this.out.connect(out); this.L = []; this.src = []; this.boost = 0; this.ph = 0;
+    bank(c, id).then(L => { if (this.dead) return; for (const l of L) { const s = c.createBufferSource(), g = c.createGain(); s.buffer = l.b; s.loop = true; g.gain.value = 0; s.connect(g).connect(this.lp); s.start(0, Math.random() * l.b.duration); this.L.push({ s, g, f: l.f }); this.src.push(s); } this.ok = 1; }).catch(() => { if (!this.dead) this.synth(); });
+    if (this.e.turbo) { const w = this.w = c.createOscillator(), g = this.wg = c.createGain(); w.type = 'sine'; g.gain.value = 0; w.connect(g).connect(this.out); w.start(); this.src.push(w); }
+  }
+  synth() { const c = this.c; for (const rpm of steps(this.id)) { const { d, rpm: exact } = loop(this.id, rpm, 1), b = c.createBuffer(1, d.length, RATE); b.copyToChannel(d, 0); const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(this.lp); s.start(); this.L.push({ s, g, f: exact / 120 * this.e.f.length }); this.src.push(s); } }
+  set(rpm, load, gain, dt = .03) {
+    const t = this.c.currentTime, S = this.L, n = S.length, e = this.e, r = (rpm - e.idle) / (e.red - e.idle); if (n) {
+      this.ph += dt; const wob = 1 + (1 - Math.min(1, r * 6)) * .012 * (Math.sin(this.ph * 7.3) + Math.sin(this.ph * 17.1) * .6), F = place(e, S, rpm) * wob; let k = 0; while (k < n - 2 && F > S[k + 1].f) k++; const f = n < 2 ? 0 : Math.min(1, Math.max(0, Math.log(F / S[k].f) / Math.log(S[k + 1].f / S[k].f)));
+      S.forEach((q, j) => { const a = j === k ? Math.cos(f * 1.5708) : j === k + 1 ? Math.sin(f * 1.5708) : 0; q.g.gain.setTargetAtTime(a, t, .035); if (a > 0) q.s.playbackRate.setTargetAtTime(Math.min(1.7, Math.max(.6, F / q.f)), t, .025); });
+      this.lp.frequency.setTargetAtTime(Math.min(15000, (700 + 1500 * r) * (1 + load * (5 + 6 * r))), t, .05);
+    }
+    this.boost += (load * Math.min(1, r * 1.7) - this.boost) * Math.min(1, dt * (load > .3 ? 1.6 : 6)); if (this.w) { this.w.frequency.setTargetAtTime(2600 + 6200 * this.boost, t, .06); this.wg.gain.setTargetAtTime(e.turbo * this.boost ** 2 * .012, t, .06); }
+    this.out.gain.setTargetAtTime(gain * e.lv * (.5 + .45 * r + .4 * load), t, .05);
+  }
+  stop() { this.dead = 1; const t = this.c.currentTime; this.out.gain.setTargetAtTime(0, t, .04); for (const s of this.src) s.stop(t + .3); setTimeout(() => this.out.disconnect(), 500); }
+}
+
+// a passing vehicle: one recording, bent by its speed towards or away from us
+export class Passing {
+  constructor(c, out) { this.c = c; this.g = c.createGain(); this.g.gain.value = 0; this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 5000; this.p = c.createStereoPanner ? c.createStereoPanner() : null; this.lp.connect(this.g); if (this.p) this.g.connect(this.p).connect(out); else this.g.connect(out); }
+  use(id) { if (this.id === id) return; this.id = id; const c = this.c, t = c.currentTime; if (this.s) { this.s.stop(t); this.s.disconnect(); this.s = null; } this.g.gain.setValueAtTime(0, t); bank(c, id).then(L => { if (this.id !== id || this.s) return; const l = L[Math.min(1, L.length - 1)]; this.s = c.createBufferSource(); this.s.buffer = l.b; this.s.loop = true; this.s.connect(this.lp); this.s.start(0, Math.random() * l.b.duration); }).catch(() => { }); }
+  set(gain, rate, pan) { const t = this.c.currentTime; this.g.gain.setTargetAtTime(gain * (ENGINES[this.id]?.lv || 1), t, .06); if (this.s) this.s.playbackRate.setTargetAtTime(rate, t, .06); if (this.p) this.p.pan.setTargetAtTime(pan, t, .06); }
+}
+
+/* ---------- horns: real ones, each at its own pitch. The truck plays a tune written for this game on a real air horn ---------- */
+const HORN = { alto: ['small', 1], mehran: ['small', .9], cultus: ['small', .96], wagonr: ['small', 1.06], swift: ['nissan', 1.05], vitz: ['toyota', 1.1], corolla: ['toyota', .94], yaris: ['toyota', 1.04], city: ['honda', 1.03], civic: ['honda', 1.1], markx: ['nissan', .95], sportage: ['nissan', 1], tucson: ['nissan', 1.09], grande: ['toyota', .98], camry: ['toyota', .88], haval: ['nissan', .97], typer: ['honda', 1.14], r34: ['nissan', 1.08], p911: ['nissan', 1.17], rs6: ['nissan', .92], mustang: ['jeep', 1.12], gt3: ['honda', .9], fortuner: ['jeep', .92], prado: ['jeep', 1], lc300: ['nissan', .84], revo: ['jeep', 1.08], supra: ['nissan', 1.13], supra4: ['honda', .94], bolan: ['small', .85], hiace: ['jeep', .85], bus: ['bus', 1], rick: ['small', 1.3], bike: ['small', 1.5], truck: ['truck', 1] };
+// beats and notes (half steps above the horn's own note); two pipes sound together
+const TUNE = [[0, 0], [1, 4], [1.5, 7], [2, 9], [3, 7], [3.5, 4], [4, 5], [5, 9], [5.5, 7], [6, 4], [7, 2], [7.5, 4], [8, 0], [9, -3], [9.5, 0], [10, 2], [11, 4], [11.5, 2], [12, 0], [13, 7], [13.5, 4], [14, 0]], BEAT = .19, BARS = 16;
+const horns = new Map(); export function hornBuffer(c, id) {
+  const [k, p] = HORN[id] || HORN.alto; let q = horns.get(k); if (!q) { q = get('horns').then(async h => { const b = unpack(c, h.horns[k], h.rate); if (k !== 'truck') return b;
+    const len = BARS * BEAT, O = new OfflineAudioContext(1, Math.ceil(len * 32000), 32000), pipe = O.createBuffer(1, b.length, h.rate); pipe.copyToChannel(b.getChannelData(0), 0); TUNE.forEach(([at, n], i) => { const t = at * BEAT, e = Math.min(BARS, TUNE[i + 1]?.[0] ?? BARS) * BEAT - .025; for (const [d, a] of [[0, .62], [n === 4 || n === 9 || n === -3 ? -4 : -3, .4]]) { const s = O.createBufferSource(), g = O.createGain(); s.buffer = pipe; s.loop = true; s.playbackRate.value = 2 ** ((n + d) / 12); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + .018); g.gain.setValueAtTime(a, Math.max(t + .02, e - .03)); g.gain.linearRampToValueAtTime(0, e); s.connect(g).connect(O.destination); s.start(t); s.stop(e + .01); } }); return O.startRendering(); }); q.catch(() => horns.delete(k)); horns.set(k, q); }
+  return q.then(b => ({ b, p }));
+}
