@@ -1,4 +1,5 @@
-// Engine sound for every vehicle: short loops cut from recordings of real engines, matched to its cylinder count, idle and redline.
+// Engine sound for every vehicle, from long recordings of real engines that follow the revs, matched to its cylinder count, idle and redline.
+// Traffic uses short loops, which also stand in if the long recordings cannot be used.
 // If a recording cannot be loaded, the same engine is built pulse by pulse instead (engineLoop).
 
 // at crank angles (degrees of 720) and exhaust bank of each firing
@@ -100,8 +101,8 @@ export const river = c => get('river').then(q => unpack(c, q.loops[0].d, q.rate)
 // firing pulses per second at this engine speed, laid over the range that was recorded
 function place(e, L, rpm) { const hz = r => r / 120 * e.f.length, lo = hz(e.idle), hi = hz(e.red), a = Math.max(lo, L[0].f * .78), b = Math.min(hi, L[L.length - 1].f * 1.42), t = Math.log(hz(rpm) / lo) / Math.log(hi / lo); return a * (Math.max(a * 1.6, b) / a) ** Math.min(1.02, Math.max(0, t)); }
 
-// what the browser plays: neighbouring recordings cross-fade as the engine speeds up; lifting off closes the filter
-export class Engine {
+// spare engine, if the long recordings cannot be used: neighbouring loops cross-fade as the engine speeds up; lifting off closes the filter
+class Loops {
   constructor(c, out, id) {
     this.c = c; this.id = id; this.e = ENGINES[id]; this.out = c.createGain(); this.out.gain.value = 0; this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.Q.value = .4; this.lp.frequency.value = 900; this.low = c.createBiquadFilter(); this.low.type = 'lowshelf'; this.low.frequency.value = 160; this.low.gain.value = 3; this.lp.connect(this.low).connect(this.out); this.out.connect(out); this.L = []; this.src = []; this.boost = 0; this.ph = 0;
     bank(c, id).then(L => { if (this.dead) return; for (const l of L) { const s = c.createBufferSource(), g = c.createGain(); s.buffer = l.b; s.loop = true; g.gain.value = 0; s.connect(g).connect(this.lp); s.start(0, Math.random() * l.b.duration); this.L.push({ s, g, f: l.f }); this.src.push(s); } this.ok = 1; }).catch(() => { if (!this.dead) this.synth(); });
@@ -118,6 +119,82 @@ export class Engine {
     this.out.gain.setTargetAtTime(gain * e.lv * (.5 + .45 * r + .4 * load), t, .05);
   }
   stop() { this.dead = 1; const t = this.c.currentTime; this.out.gain.setTargetAtTime(0, t, .04); for (const s of this.src) s.stop(t + .3); setTimeout(() => this.out.disconnect(), 500); }
+}
+
+// Long recordings of real engines (data/eng), played by engine-core.js so that every firing follows the revs.
+// Per vehicle: [recording, size of the sound (over 1 = smaller engine), drive under load, loudness, dB at each of BAND]
+const BAND = [70, 150, 380, 900, 2000, 4200];
+const REAL = {
+  alto: ['inside', 1.16, .5, 1.24, [4, 1.5, -5.6, -4, -4.4, -0.7]],
+  mehran: ['three', 1.12, .7, 1.27, [-6, -5, -5.2, 5.3, 11.9, 12]],
+  bolan: ['three', 1.02, 1.1, 1.17, [-6, -5, -5.6, 7.4, 12, 12]],
+  wagonr: ['three', .97, .3, 1.47, [-6, -5, -6, 8.9, 12, 12]],
+  vitz: ['inside', 1.03, .2, 1.23, [4, -4, -2.3, -5.6, -3.3, -4.7]],
+  cultus: ['civic', 1.08, .4, 1.30, [0.3, -5, 3.2, -4, 1.7, -1.7]],
+  swift: ['camry', 1.12, .4, 1.36, [4, 5.9, -3.7, -7, -7, -6.6]],
+  city: ['civic', .99, .6, 1.34, [3, -4.4, 2, -4.5, 1.6, 0.6]],
+  corolla: ['omega', 1.06, .3, 1.08, [4, -5, 6.8, 6.5, -2.9, -0.4]],
+  grande: ['camry', .98, .3, 1.20, [4, 5, -3.2, -7, -7, -7]],
+  yaris: ['camry', 1.05, .3, 1.38, [4, 4.4, -3.6, -6.5, -7, -5.9]],
+  camry: ['camry', .9, .4, 1.24, [4, 4.3, -3.7, -7, -7, -7]],
+  civic: ['merc', 1.02, .8, 0.82, [4, 4.2, 2.7, 6.9, 0.5, -7]],
+  typer: ['merc', .95, 2, 1.00, [1.2, 0.2, 7, 9, 0.3, -7]],
+  haval: ['omega', .9, .5, 1.18, [1.4, -5, 7.4, 4.9, -2.2, -1]],
+  sportage: ['omega', .95, .3, 1.21, [3.6, -5, 4.5, 6, -2.6, -1.4]],
+  tucson: ['omega', 1, .3, 1.21, [4, -5, 3.3, 6.6, -3.2, -2]],
+  prado: ['camry', .84, .4, 1.13, [4, 0.3, 0, -7, -6.2, -7]],
+  markx: ['six', 1.03, .8, 1.19, [4, 6, -6, -6, 10.9, 12]],
+  supra: ['six', .97, 1.6, 1.42, [-2.9, 6, -6, -4.6, 12, 12]],
+  supra4: ['six', .93, 2.4, 1.42, [-2.2, 5.8, -6, -4, 12, 12]],
+  r34: ['six', 1.05, 2.4, 1.29, [4, 6, -6, -2, 9.9, 12]],
+  p911: ['six', 1.12, 2, 1.48, [-0.3, 4.3, -6, -6.8, 9, 12]],
+  lc300: ['v8', .92, .5, 1.08, [4, 6, -6, 1.3, 0.3, -5.3]],
+  rs6: ['v8', .97, 1.6, 1.48, [4, 6, -6, 0.6, -0.1, -3.2]],
+  mustang: ['v8', .9, 2.2, 1.42, [4, 6, -6, 1, -0.5, -4]],
+  gt3: ['v8', 1.1, 3, 1.40, [4, 6, -6, 2.1, 1.8, -0.4]],
+  fortuner: ['diesel', 1.02, .6, 1.37, [-0.5, -5, 1, 1, 3.7, 8]],
+  revo: ['diesel', .96, .9, 1.37, [-0.9, -5, 1.1, 0.8, 4, 7.7]],
+  hiace: ['diesel', .9, .8, 1.46, [-1.8, -5, 0.8, 0.3, 4.2, 7.2]],
+  truck: ['heavy', .9, 1.4, 1.33, [2.6, 0.7, 5.8, -1.5, -3.4, -7]],
+  bus: ['heavy', 1, .9, 1.36, [2, -0.5, 7.1, -1.6, -3.4, -7]],
+  rick: ['single', 1.05, 1.6, 1.07, [-6, -4.8, 3.6, 10.7, 4.6, 5.2]],
+  bike: ['single', 1.3, .9, 0.62, [4, -5, 4.1, 11, 6.5, 3.8]],
+};
+const reels = new Map(); function reel(c, f) {
+  let p = reels.get(f); if (p) return p; p = (async () => {
+    const r = await fetch(`data/eng/${f}.json`); if (!r.ok) throw new Error(f); const q = await r.json(), s = atob(q.d), u = new Uint8Array(s.length); for (let i = 0; i < u.length; i++) u[i] = s.charCodeAt(i);
+    const x = (await c.decodeAudioData(u.buffer)).getChannelData(0), k = c.sampleRate / q.rate; let at = 0, top = 0; for (let i = 0; i < q.lead * k * 1.2; i++) { const v = Math.abs(x[i]); if (v > top) { top = v; at = i; } if (i > (q.lead - 200) * k && top > .4) break; } // the click at the start shows how late this browser's decoder is
+    const late = at - q.click * k + q.lead * k; return { x, n: q.n, m: q.m.map(l => { let t = 0; return l.map(v => (t += v) * k + late); }) };
+  })(); p.catch(() => reels.delete(f)); if (reels.size > 3) reels.delete(reels.keys().next().value); reels.set(f, p); return p;
+}
+// the player runs beside the page as a worklet; where that is not allowed it runs inside the page
+const ready = new WeakMap(); function player(c) {
+  let p = ready.get(c); if (!p) ready.set(c, p = c.audioWorklet ? c.audioWorklet.addModule(new URL('./engine-core.js', import.meta.url).href).then(() => 1, () => 0) : Promise.resolve(0));
+  return p.then(async ok => {
+    if (ok) try { const w = new AudioWorkletNode(c, 'real-engine', { numberOfInputs: 0, outputChannelCount: [1] }); return { node: w, tell: d => w.port.postMessage(d), end: () => { w.port.postMessage({ end: 1 }); w.disconnect(); } }; } catch { /* use the page */ }
+    const { Core } = await import('./engine-core.js'), core = new Core(c.sampleRate), w = c.createScriptProcessor(1024, 1, 1); w.onaudioprocess = e => core.render(e.outputBuffer.getChannelData(0)); return { node: w, tell: d => core.tell(d), end: () => { w.onaudioprocess = null; w.disconnect(); } };
+  });
+}
+const CURVE = Float32Array.from({ length: 1025 }, (_, i) => { const v = (i / 512 - 1) * 4; return (Math.tanh(v + .12 * v * v / (1 + v * v)) - 0) * .5; });
+const CAP = Float32Array.from({ length: 2049 }, (_, i) => { const v = i / 1024 - 1, a = Math.abs(v); return Math.sign(v) * (a < .55 ? a : .55 + .3 * Math.tanh((a - .55) / .3)); }); // never harsh, however loud
+export class Engine {
+  constructor(c, out, id) {
+    this.c = c; this.id = id; const e = this.e = ENGINES[id], [fam, size, drive, vol, tone] = REAL[id]; this.drive = drive; this.vol = vol; this.boost = 0; this.ph = 0; this.f = e.idle / 120 * e.f.length;
+    const eq = (type, f, g, q = .7) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.gain.value = g; b.Q.value = q; return b; };
+    this.out = c.createGain(); this.out.gain.value = 0; this.pre = c.createGain(); const sh = c.createWaveShaper(); sh.curve = CURVE; sh.oversample = '2x'; this.post = c.createGain(); const cap = this.cap = c.createWaveShaper(); cap.curve = CAP; this.lp = eq('lowpass', 1200, 0, .5); this.pull = eq('peaking', 240, 0, .8);
+    this.pre.gain.value = .25; this.post.gain.value = 2; const line = [eq('highpass', 34, 0), ...BAND.map((f, i) => eq(i < 5 ? 'peaking' : 'highshelf', f, tone[i], 1)), this.pre, sh, this.post, this.pull, this.lp, this.out, cap, out]; for (let i = 1; i < line.length; i++) line[i - 1].connect(line[i]);
+    if (e.turbo) { const w = this.w = c.createOscillator(), g = this.wg = c.createGain(); w.type = 'sine'; g.gain.value = 0; w.connect(g).connect(this.out); w.start(); }
+    Promise.all([player(c), reel(c, fam)]).then(([p, bank]) => { if (this.dead) return p.end(); this.p = p; p.tell({ bank, N: e.f.length, s: size, rough: .02 + e.rough * .3, f: this.f, now: 1 }); p.node.connect(line[0]); this.ok = 1; }).catch(() => { if (!this.dead) { this.spare = new Loops(c, out, id); this.ok = 1; } });
+  }
+  set(rpm, load, gain, dt = .03) {
+    if (this.spare) { this.spare.set(rpm, load, gain, dt); this.boost = this.spare.boost; return; }
+    const t = this.c.currentTime, e = this.e, r = Math.max(0, (rpm - e.idle) / (e.red - e.idle)); this.ph += dt; const wob = 1 + (1 - Math.min(1, r * 6)) * .012 * (Math.sin(this.ph * 7.3) + Math.sin(this.ph * 17.1) * .6);
+    this.f = rpm / 120 * e.f.length * wob; this.p?.tell({ f: this.f });
+    const k = 1 + this.drive * load * (.45 + .55 * r); this.pre.gain.setTargetAtTime(.25 * k, t, .03); this.post.gain.setTargetAtTime(2 / k ** .72, t, .03); this.pull.gain.setTargetAtTime(4 * load - 1.5, t, .05); this.lp.frequency.setTargetAtTime(Math.min(15000, (1250 + 1650 * r) * (1 + load * (3.5 + 5 * r))), t, .05);
+    this.boost += (load * Math.min(1, r * 1.7) - this.boost) * Math.min(1, dt * (load > .3 ? 1.6 : 6)); if (this.w) { this.w.frequency.setTargetAtTime(2600 + 6200 * this.boost, t, .06); this.wg.gain.setTargetAtTime(e.turbo * this.boost ** 2 * .012, t, .06); }
+    this.out.gain.setTargetAtTime(this.ok ? gain * this.vol * (.5 + .36 * r + load * (.26 + .36 * r)) : 0, t, .05);
+  }
+  stop() { this.dead = 1; this.spare?.stop(); const t = this.c.currentTime; this.out.gain.setTargetAtTime(0, t, .04); this.w?.stop(t + .3); setTimeout(() => { this.p?.end(); this.cap.disconnect(); }, 500); }
 }
 
 // a passing vehicle: one recording, bent by its speed towards or away from us
