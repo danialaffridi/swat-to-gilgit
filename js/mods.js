@@ -32,7 +32,8 @@ export function fits(id, s) { return PARTS.filter(p => HEAVY.includes(id) ? ['en
 
 export class Mods {
   constructor(store) { this.store = store; this.on = store.get('mods', {}); this.own = store.get('modown', {}); }
-  get(id) { return this.on[id] || {}; }
+  get(id) { const m = this.on[id] || {}, t = this.trial; return t && t.id === id ? { ...m, [t.p]: t.k } : m; } // trial = a part you only look at, not bought
+  mine(id) { return this.on[id] || {}; }
   has(id, p, k) { return !k || !!this.own[id]?.includes(p + k); }
   put(id, p, k) { const m = this.on[id] = { ...this.on[id] }; if (k) m[p] = k; else delete m[p]; const o = this.own[id] ||= []; if (k && !o.includes(p + k)) o.push(p + k); this.store.set('mods', this.on); this.store.set('modown', this.own); }
   // short text for friends in the same room, and back again
