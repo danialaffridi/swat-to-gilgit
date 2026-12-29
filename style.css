@@ -94,3 +94,7 @@ kbd{font:600 14px "Readex Pro",sans-serif;background:var(--line);border-radius:5
 @media(max-height:480px){#gpl{display:none}.gph{justify-content:space-between}#gpo button{flex:0 0 138px}#gpo small{font-size:13px}#gpo b{font-size:15px}}
 .ingar #toast{top:calc(84px + var(--st))}
 @media(max-width:560px){#gar header{grid-template-columns:auto minmax(0,1fr) auto}#gn{font-size:19px;padding:6px 12px;min-width:0}}
+
+/* avalanche danger */
+#ava{position:absolute;left:50%;transform:translateX(-50%);top:calc(100px + var(--st));width:236px;background:var(--glass);border-radius:18px;padding:7px 16px 9px;text-align:center;line-height:1.3}#ava[hidden]{display:none}#ava b{font-size:15px}#ava small{font-size:13px;color:var(--soft)}#ava .bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin:5px 0 4px}#ava .bar i{display:block;height:100%;background:#f0a020;transform-origin:left;transform:scaleX(0)}#ava.hot .bar i{background:#d9252a}#ava.hot{animation:low .8s steps(2) infinite}
+@media(pointer:coarse) and (min-height:481px){#ava{top:calc(312px + var(--st));width:220px}.inava #toast{margin-top:48px}}
