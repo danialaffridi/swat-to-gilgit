@@ -47,10 +47,11 @@ function skeleton(o) {
   const sway = p.sway ? .035 * (o.flip ? -1 : 1) : 0, le = (p.lean || 0) + (o.lean || 0); put(HIPS, ax(sway, 0, 0), -1); if (p.leg) T[HIPS].y += (o.sit || .45) - J[11].y + .085;
   put(WAIST, ax(-sway * .6, 0, -le * .5), HIPS); put(CHEST, ax(-sway * .9, (o.turn || 0) * .15, -le), WAIST); put(NECK, ax(0, (o.turn || 0) * .5, -(p.nod || 0) * .3 - (o.nod || 0) * .4 + .02), CHEST); put(HEAD, ax((o.tip || 0), (o.turn || 0), -(p.nod || 0) - (o.nod || 0)), NECK);
   for (const [s, a, l] of [[-1, 5, 11], [1, 8, 14]]) {
-    const u = o.flip ? -s : s, k = u > 0 && p.R ? p.R : p, mir = v => { const d = dir([v[0], v[1], v[2] * s]); return d; };
+    const u = o.flip ? -s : s, mir = v => { const d = dir([v[0], v[1], v[2] * s]); return d; }; let k = u > 0 && p.R ? p.R : p;
+    if (o.arm != null) { const w = Math.sin(o.step + (s > 0 ? Math.PI : 0)) * o.arm, r = o.run || 0; k = { ua: [.02 + w * .8 - r * .1, -1, .19 + r * .06], fa: [.24 + Math.max(0, w) * .55 + r * (1.05 + w * .6), -1 + r * .75, .02 - r * .22] }; }
     const du = J[a + 1].clone().sub(J[a]).normalize(), df = J[a + 2].clone().sub(J[a + 1]).normalize(), qc = Q[CHEST], w1 = rot(du, mir(k.ua)); put(a, qc.clone().multiply(w1), CHEST); const w2 = rot(df.clone().applyQuaternion(w1), mir(k.fa)).multiply(w1); put(a + 1, qc.clone().multiply(w2), a); put(a + 2, Q[a + 1].clone(), a + 1);
     const th = J[l + 1].clone().sub(J[l]).normalize(), sh = J[l + 2].clone().sub(J[l + 1]).normalize(); let ht, hs, qf = q0.clone();
-    if (p.leg) { ht = dir([1, -.10, .16 * s]); hs = dir([.10, -1, .02 * s]); } else if (o.step != null) { const g = Math.sin(o.step + (s > 0 ? 0 : Math.PI)), k2 = Math.max(0, Math.cos(o.step + (s > 0 ? 0 : Math.PI))); ht = dir([g * .42 + k2 * .16, -1, .05 * s]); hs = dir([g * .42 - k2 * .62 - .05, -1, .04 * s]); qf = ax(0, 0, -k2 * .35 + Math.max(0, g) * .2); } else { ht = dir([.02 + (s * (o.flip ? -1 : 1) > 0 ? .05 : -.02), -1, .022 * s]); hs = dir([0, -1, .022 * s]); }
+    if (p.leg) { ht = dir([1, -.10, .16 * s]); hs = dir([.10, -1, .02 * s]); } else if (o.step != null) { const g = Math.sin(o.step + (s > 0 ? 0 : Math.PI)), k2 = Math.max(0, Math.cos(o.step + (s > 0 ? 0 : Math.PI))); const m = o.amp ?? 1, n = o.run || 0; ht = dir([(g * .42 + k2 * .16) * m + n * (.12 + k2 * .35), -1, .05 * s]); hs = dir([(g * .42 - k2 * .62) * m - .05 * m - n * k2 * 1.1, -1, .04 * s]); qf = ax(0, 0, (-k2 * .35 + Math.max(0, g) * .2) * m); } else { ht = dir([.02 + (s * (o.flip ? -1 : 1) > 0 ? .05 : -.02), -1, .022 * s]); hs = dir([0, -1, .022 * s]); }
     const y1 = rot(th, ht); put(l, y1, HIPS); T[l] = J[l].clone().sub(J[HIPS]).applyQuaternion(Q[HIPS]).add(T[HIPS]); put(l + 1, rot(sh.clone().applyQuaternion(y1), hs).multiply(y1), l); put(l + 2, qf.multiply(ax(0, -s * .12, 0)), l + 1);
   }
   return Q.map((q, b) => M4().compose(T[b], q, V(1, 1, 1)).multiply(M4().makeTranslation(-J[b].x, -J[b].y, -J[b].z)));
@@ -66,7 +67,7 @@ function add(o, part, B, c, k = 0, fat = 0, shell, tuck) {
       map[v] = nx++; let x = P[v * 3] / 16000, y = P[v * 3 + 1] / 16000, z = P[v * 3 + 2] / 16000, a = N[v * 3] / 127, b = N[v * 3 + 1] / 127, d = N[v * 3 + 2] / 127;
       if (part.hem && y < part.hem) y = part.hem; if (shell) { const m = part.m[v * 3 + shell.k] / 255, l = shell.len * shell.f * Math.min(1, m * 1.3), g = shell.drop * shell.f * Math.min(1, m * 1.3) * clamp((1.62 - y) / .1, 0, 1); x += a * l + g * .25; y += b * l - g; z += d * l * (1 - g * 2); o.z.push(shell.f + .001, m * shell.d); } else { if (tuck) { const f = -tuck * clamp((y - .93) / .05, 0, 1) * clamp((1.47 - y) / .06, 0, 1); x += a * f; z += d * f; } if (fat) { const f = fat * clamp((1.27 - y) / .2, 0, 1) * clamp((y - .5) / .3, .35, 1); x += (a > 0 ? a : a * .4) * f * 1.4; z += d * f; } o.z.push(0, 0); }
       let X = 0, Y = 0, Z = 0, A = 0, E = 0, F = 0; const tw = part.w[v * 4] + part.w[v * 4 + 1] + part.w[v * 4 + 2] + part.w[v * 4 + 3]; for (let j = 0; j < 4; j++) { const w = part.w[v * 4 + j] / tw; if (!w) continue; const m = e[part.b[v * 4 + j]]; X += w * (m[0] * x + m[4] * y + m[8] * z + m[12]); Y += w * (m[1] * x + m[5] * y + m[9] * z + m[13]); Z += w * (m[2] * x + m[6] * y + m[10] * z + m[14]); A += w * (m[0] * a + m[4] * b + m[8] * d); E += w * (m[1] * a + m[5] * b + m[9] * d); F += w * (m[2] * a + m[6] * b + m[10] * d); }
-      const l = Math.hypot(A, E, F) || 1; o.p.push(X, Y, Z); o.n.push(A / l, E / l, F / l); o.u.push(U[v * 2] / 65535, U[v * 2 + 1] / 65535); o.c.push(c[0], c[1], c[2]);
+      const l = Math.hypot(A, E, F) || 1; o.p.push(X, Y, Z); o.n.push(A / l, E / l, F / l); o.u.push(U[v * 2] / 65535, U[v * 2 + 1] / 65535); o.c.push(c[0], c[1], c[2]); if (o.b) for (let j = 0; j < 4; j++) { o.b.push(part.b[v * 4 + j]); o.w.push(part.w[v * 4 + j] / tw); }
     } o.i.push(map[v]);
   }
 }
@@ -77,9 +78,12 @@ export function look(o, seed = 0) {
   return { ...o, face, skin: SKIN[(face + (h(2) * 2 | 0)) % 4], hair: HAIR[face], beard: o.beard ? (face === 2 ? 3 : h(3) > .5 ? 2 : 1) : 0, mou: o.beard ? 1 : police ? 1 : face === 2 ? 1 : h(4) > .35 ? 1 : 0, tall: .965 + h(5) * .075, fat: h(6) * h(6) * .05 + (face === 1 ? .012 : 0), turn: o.turn ?? (h(7) - .5) * .7, nod: o.nod ?? h(8) * .12 - .03, flip: h(9) > .5, pose: o.pose || (o.sit ? (h(10) > .5 ? 'sip' : 'sit') : o.work ? 'work' : police ? ['hip', 'stand', 'talk'][h(10) * 3 | 0] : ['stand', 'rest', 'talk', 'cross', 'hip', 'hold'][h(10) * 6 | 0]) };
 }
 export function bake(out, m) {
-  const P = D.P, B = skeleton(m), at = M4().makeRotationY(m.a || 0).scale(V(m.tall, m.tall, m.tall)).setPosition(m.x || 0, m.y || 0, m.z || 0); B.forEach(b => b.premultiply(at));
-  const skin = col(m.skin), kam = col(m.c || '#cfc6b0'), dark = kam.map(v => v * .96), hair = col(m.hair), f = m.face, hat = m.cap ? HATS[m.cap] || ['cap', m.cap] : null, fine = !D.phone, police = m.cap === '#16264d';
-  add(out, P.head, B, skin, f); add(out, P.eye, B, [1, 1, 1], f); add(out, P.hand, B, skin); add(out, police ? P.shirt : m.vest ? P.under : P.kameez, B, kam, 0, m.fat, 0, m.vest ? .012 : 0); add(out, P.sleeve, B, kam); add(out, P.shalwar, B, police ? col('#1d2536') : dark); add(out, P.shoe, B, col(police ? '#151416' : ['#4a2f1f', '#1d1917', '#6a4428', '#2a211c'][f]));
+  const B = skeleton(m), at = M4().makeRotationY(m.a || 0).scale(V(m.tall, m.tall, m.tall)).setPosition(m.x || 0, m.y || 0, m.z || 0); B.forEach(b => b.premultiply(at)); return dress(out, m, B);
+}
+function dress(out, m, B) {
+  const P = D.P;
+  const skin = col(m.skin), kam = col(m.c || '#cfc6b0'), dark = kam.map(v => v * .96), hair = col(m.hair), f = m.face, hat = m.hat || m.cap ? m.hat || HATS[m.cap] || ['cap', m.cap] : null, fine = !D.phone, police = m.cap === '#16264d';
+  add(out, P.head, B, skin, f); add(out, P.eye, B, [1, 1, 1], f); add(out, P.hand, B, skin); add(out, police ? P.shirt : m.vest ? P.under : P.kameez, B, kam, 0, m.fat, 0, m.vest ? .012 : 0); add(out, P.sleeve, B, kam); add(out, P.shalwar, B, police ? col('#1d2536') : m.pant ? col(m.pant) : dark); add(out, P.shoe, B, col(m.shoe ? m.shoe : police ? '#151416' : ['#4a2f1f', '#1d1917', '#6a4428', '#2a211c'][f]));
   if (m.vest) { const hi = HI.has(m.vest); add(out, hi ? P.hivis : P.vest, B, col(m.vest), 0, m.fat * 1.05); } if (hat) add(out, P[hat[0]], B, col(hat[1]));
   const sh = (k, n, len, drop, d) => { for (let j = 0; j < n; j++) add(out, P.head, B, hair, f, 0, { i: P.tri[k], k, f: j / (n - 1), len, drop, d }); };
   if (m.beard) sh(0, fine ? [0, 5, 6, 8][m.beard] : 4, [0, .007, .013, .021][m.beard], [0, .001, .016, .052][m.beard], .95); if (m.mou) sh(1, fine ? 4 : 3, .0065, .002, .95); if (!hat) sh(2, fine ? 6 : 4, .016, 0, .97); return out;
@@ -88,4 +92,11 @@ export function geometry(out) { const g = new THREE.BufferGeometry(), F = (a, n)
 // adds the men of a place to it as soon as the people are loaded
 export function crowd(parent, list, shift = V(0, 0, 0)) {
   ready(() => { const o = new Out(); for (const m of list) bake(o, look(m, m.seed ?? Math.round((m.x || 0) * 7 + (m.z || 0) * 13) + (m.c || '').length + parseInt((m.c || '#777').slice(1), 16) % 97)); const q = new THREE.Mesh(geometry(o), mat); q.castShadow = q.receiveShadow = true; q.position.copy(shift); q.userData.men = list; parent.add(q); });
+}
+
+// one man who moves: the graphics card bends him, pose(o) sets the skeleton (step = where he is in his stride, arm, amp, run)
+export function person(m) {
+  const o = new Out(); o.b = []; o.w = []; dress(o, m, Array.from({ length: 17 }, M4)); const g = geometry(o); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(o.b, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(o.w, 4));
+  const bones = Array.from({ length: 17 }, () => { const b = new THREE.Bone(); b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; }), q = new THREE.SkinnedMesh(g, mat); q.bindMode = 'detached'; q.bind(new THREE.Skeleton(bones, bones.map(M4)), M4()); q.frustumCulled = false; q.castShadow = q.receiveShadow = true; q.scale.setScalar(m.tall || 1);
+  const pose = s => { skeleton({ ...m, pose: 'stand', ...s }).forEach((b, i) => bones[i].matrixWorld.copy(b)); }; pose({}); return { q, pose, free() { q.removeFromParent(); g.dispose(); q.skeleton.dispose(); } };
 }
