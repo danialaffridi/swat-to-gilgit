@@ -77,7 +77,7 @@ const torque = x => x > 1 ? 0 : x < .12 ? .45 : Math.min(1, .5 + 1.35 * x - 1.05
 export class Gearbox {
   constructor(id, vmax) { this.id = id; this.e = ENGINES[id]; const n = this.n = this.e.box === 'cvt' ? 6 : this.e.gears, first = Math.max(id === 'rick' ? 4 : 8.5, vmax * (n > 6 ? .15 : .19)); this.top = Array.from({ length: n }, (_, i) => first * Math.pow(vmax * 1.03 / first, Math.pow(i / (n - 1), .86))); this.vmax = vmax; this.g = 1; this.rpm = this.e.idle; this.wait = 0; this.cut = 0; this.shifted = 0; this.manual = false; }
   // +1 / -1; false when the box refuses
-  shift(d, v) { const g = this.g + d; if (g < 1 || g > this.n) return false; if (d < 0 && v > this.top[g - 1] * 1.03) return false; this.g = g; this.cut = this.e.gears > 6 ? .08 : .16; this.shifted = 1; return true; }
+  shift(d, v) { const g = this.g + d; if (g < 1 || g > this.n) return false; if (d < 0 && v > this.top[g - 1] * 1.03) return false; this.g = g; this.cut = (this.e.gears > 6 ? .08 : .16) * this.quick; this.shifted = 1; return true; }
   pull(v) { if (!this.manual) return 1; const f = g => torque(v / this.top[g - 1]) / this.top[g - 1]; let best = 0; for (let g = 1; g <= this.n; g++) best = Math.max(best, f(g)); const slow = Math.min(1, .16 + v / this.top[this.g - 1] * 2.6); return this.cut > 0 ? 0 : best ? f(this.g) / best * (this.g > 1 ? slow : 1) : 0; }
   get limit() { return this.manual && this.rpm > this.e.red * .985; }
   step(v, thr, dt, neutral) {
@@ -86,7 +86,7 @@ export class Gearbox {
     else { // it changes gear by itself. Boxes with many gears jump over some, so that each pull is long enough to hear; a CVT steps in the same way
       const T = this.top, n = this.n, lim = k => e.idle + (e.red - e.idle) * k, at = g => v * e.red / T[g - 1], up = lim(.3 + .64 * thr), hard = thr > .5;
       if (this.wait <= 0) {
-        if (this.g < n && at(this.g) > up) { let g = this.g + 1; while (g < n && T[g - 1] / T[this.g - 1] < 1.28 && at(g + 1) > lim(hard ? .4 : .12)) g++; this.g = g; this.wait = .7; this.cut = e.box === 'man' ? .28 : .13; this.shifted = 1; }
+        if (this.g < n && at(this.g) > up) { let g = this.g + 1; while (g < n && T[g - 1] / T[this.g - 1] < 1.28 && at(g + 1) > lim(hard ? .4 : .12)) g++; this.g = g; this.wait = .7; this.cut = (e.box === 'man' ? .28 : .13) * this.quick; this.shifted = 1; }
         else if (this.g > 1 && at(this.g) < lim(.1 + .32 * thr)) { let g = this.g - 1; while (g > 1 && at(g) < lim(.1 + .32 * thr) && at(g - 1) < up * .9) g--; if (at(g) < up * .94) { this.g = g; this.wait = .5; this.cut = .1; } }
       }
       // off the pedal, a modern box lets the engine drop into its long cruising gear
@@ -95,7 +95,7 @@ export class Gearbox {
     if (neutral) want = e.idle + (e.red - e.idle) * thr * .8; want = Math.min(e.red, Math.max(e.idle, want)); const rate = (this.manual ? 14 : want > this.rpm ? 5.5 : 7) * dt; this.rpm += (want - this.rpm) * Math.min(1, rate); this.load += ((this.cut > 0 ? 0 : thr) - (this.load ||= 0)) * Math.min(1, dt * 9); // what is heard while a gear goes in: an automatic hardly lets go, a clutch lets go for a moment, and the engine never falls silent
     this.heard += ((this.cut > 0 && thr > .15 ? thr * (e.box === 'man' ? .5 : .8) : thr) - this.heard) * Math.min(1, dt * 13); return this.rpm;
   }
-  load = 0; od = 1; heard = 0;
+  load = 0; od = 1; heard = 0; quick = 1;
 }
 
 /* ---------- recordings ---------- */
@@ -195,9 +195,12 @@ export class Engine {
     const eq = (type, f, g, q = .7) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.gain.value = g; b.Q.value = q; return b; };
     this.out = c.createGain(); this.out.gain.value = 0; this.pre = c.createGain(); const sh = c.createWaveShaper(); sh.curve = CURVE; sh.oversample = '2x'; this.post = c.createGain(); const cap = this.cap = c.createWaveShaper(); cap.curve = CAP; this.lp = eq('lowpass', 1200, 0, .5); this.pull = eq('peaking', 240, 0, .8);
     this.pre.gain.value = .25; this.post.gain.value = 2; const line = [eq('highpass', 34, 0), ...BAND.map((f, i) => eq(i < 5 ? 'peaking' : 'highshelf', f, tone[i], 1)), this.pre, sh, this.post, this.pull, this.lp, this.out, cap]; for (let i = 1; i < line.length; i++) line[i - 1].connect(line[i]);
-    const dry = this.dry = c.createGain(), wet = this.wet = c.createGain(), air = c.createConvolver(); air.normalize = false; air.buffer = room(c); dry.gain.value = .74; wet.gain.value = .27; cap.connect(dry).connect(out); cap.connect(air).connect(wet).connect(out);
+    const dry = this.dry = c.createGain(), wet = this.wet = c.createGain(), air = c.createConvolver(); air.normalize = false; air.buffer = room(c); dry.gain.value = .74; wet.gain.value = .27; // a changed silencer: more of everything the factory one holds back
+    this.pg = c.createGain(); this.pd = c.createWaveShaper(); this.pl = eq('peaking', 170, 0, .9); this.ph1 = eq('highshelf', 1300, 0); cap.connect(this.pl).connect(this.ph1).connect(this.pd).connect(this.pg); this.pg.connect(dry).connect(out); this.pg.connect(air).connect(wet).connect(out); this.pipe(Engine.level || 0);
     Promise.all([player(c), reel(c, fam)]).then(([p, bank]) => { if (this.dead) return p.end(); this.p = p; p.tell({ bank, N: e.f.length, s: size, rough: .02 + e.rough * .3, f: this.f, now: 1 }); p.node.connect(line[0]); this.ok = 1; }).catch(() => { if (!this.dead) { this.spare = new Loops(c, out, id); this.ok = 1; } });
   }
+  // 0 factory, 1 sports, 2 straight pipe
+  pipe(k) { if (!this.pg) return; this.pl.gain.value = [0, 4, 6][k]; this.ph1.gain.value = [0, 4, 8][k]; this.pg.gain.value = [1, .68, .66][k]; this.pd.curve = k ? Float32Array.from({ length: 1025 }, (_, i) => { const v = (i / 512 - 1) * [1, 1.3, 1.9][k]; return Math.tanh(v) * .92 / Math.tanh([1, 1.3, 1.9][k]); }) : null; }
   set(rpm, load, gain, dt = .03) {
     if (this.spare) { this.spare.set(rpm, load, gain, dt); this.boost = this.spare.boost; return; }
     const t = this.c.currentTime, e = this.e, r = Math.max(0, (rpm - e.idle) / (e.red - e.idle)); this.ph += dt; const wob = 1 + (1 - Math.min(1, r * 6)) * .012 * (Math.sin(this.ph * 7.3) + Math.sin(this.ph * 17.1) * .6);
