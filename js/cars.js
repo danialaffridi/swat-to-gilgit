@@ -8,8 +8,8 @@ export { CM, load, loaded };
 // name, group, length, width, height, wheelbase, tyre radius (m), top speed (m/s), pull (m/s2), off-road grip 0..1, hp, Nm, kg, driven wheels, colour
 const C = (n, g, L, W, H, wb, r, vmax, acc, off, hp, nm, kg, dr, col) => ({ n, g, L, W, H, wb, r, vmax, acc, off, hp, nm, kg, dr, col });
 export const CARS = {
-  alto: C("Suzuki Alto Works", 0, 3.395, 1.524, 1.453, 2.34, 0.3, 42, 4.2, 0.5, 63, 103, 670, 'FWD', '#e9ecee'),
-  mehran: C("Suzuki Mehran", 0, 3.3, 1.437, 1.366, 2.139, 0.242, 36, 3, 0.5, 39, 59, 640, 'FWD', '#c9ccd0'),
+  alto: C("Suzuki Alto", 0, 3.395, 1.475, 1.475, 2.395, 0.283, 42, 4.2, 0.5, 63, 103, 670, 'FWD', '#e9ecee'),
+  mehran: C("Suzuki Mehran", 0, 3.3, 1.405, 1.41, 2.17, 0.262, 36, 3, 0.5, 39, 59, 640, 'FWD', '#44687a'),
   cultus: C("Suzuki Cultus", 0, 3.745, 1.682, 1.235, 2.166, 0.27, 42, 3.6, 0.5, 59, 79, 745, 'FWD', '#1f5f8f'),
   wagonr: C("Suzuki Wagon R", 0, 3.6, 1.6, 1.68, 2.38, 0.293, 40, 3.4, 0.5, 67, 90, 825, 'FWD', '#b9bec4'),
   swift: C("Suzuki Swift", 0, 3.845, 1.848, 1.626, 2.45, 0.3, 48, 4.6, 0.5, 82, 113, 905, 'FWD', '#c2183a'),
@@ -67,17 +67,16 @@ export function buildCar(id, color, player) {
 
 /* ---------- crash damage ---------- */
 // push the body in around the point (x, y, z), given in the car's own metres. k = 0 light touch .. 1 heavy crash
-const hsh = (x, y, z) => { const s = Math.sin(x * 12.99 + y * 78.23 + z * 37.72) * 43758.55; return s - Math.floor(s); };
 export function dent(G, x, y, z, k) {
   const S = G.S, own = !!G.lamps, R = .38 + k * .85, deep = .035 + k * .42, l = Math.hypot(x, z * 1.4) || 1, ix = -x / l, iz = -z * 1.4 / l, e = .12 + k * .1;
   for (const m of G.body?.children || []) {
     if (!m.role) continue; let g = m.geometry; const b = g.boundingBox || (g.computeBoundingBox(), g.boundingBox); if (x < b.min.x - R || x > b.max.x + R || z < b.min.z - R || z > b.max.z + R || y < b.min.y - R || y > b.max.y + R) continue;
     if (!own && !m.own) { g = m.geometry = g.clone(); m.own = true; } const p = g.attributes.position, n = g.attributes.normal, d = g.attributes.dmg, hit = [], o0 = m.p0 || (m.p0 = p.array.slice());
     for (let i = 0; i < p.count; i++) {
-      const a = p.getX(i), c = p.getY(i), f = p.getZ(i), q = Math.hypot(a - x, (c - y) * .8, f - z) / R; if (q >= 1) continue; const w = (1 - q * q) ** 2, u = Math.floor(a / e), v = Math.floor(c / e), t = Math.floor(f / e), r = hsh(u, v, t) * .7 + .55, up = k > .45 && x > 0 && c > S.H * .42 && a > S.L * .12 ? w * k * .16 * hsh(t, 3, u) : 0; let D = deep * w * r; const j = i * 3, was = Math.hypot(a - o0[j], f - o0[j + 2]); D = Math.min(D, Math.max(0, .62 - was));
-      p.setXYZ(i, a + ix * D, c + up - (k > .3 ? D * .12 : 0), f + iz * D + (hsh(v, u, 5) - .5) * D * .35); if (d) d.setX(i, Math.min(1, d.getX(i) + w * (.35 + k * 1.1))); hit.push(i);
+      const a = p.getX(i), c = p.getY(i), f = p.getZ(i), q = Math.hypot(a - x, (c - y) * .8, f - z) / R; if (q >= 1) continue; const w = (1 - q * q) ** 2, u = Math.sin(a / e * 3.1 + 1.7 * Math.sin(c * 6)), v = Math.sin(c / e * 2.7 + f * 3), t = Math.sin(f / e * 2.9 + a * 4), r = .9 + .2 * (u * v + v * t + t * u), up = k > .45 && x > 0 && c > S.H * .42 && a > S.L * .12 ? w * k * .16 * (.5 + .5 * t * u) : 0; let D = deep * w * r; const j = i * 3, was = Math.hypot(a - o0[j], f - o0[j + 2]); D = Math.min(D, Math.max(0, .62 - was));
+      p.setXYZ(i, a + ix * D, c + up - (k > .3 ? D * .12 : 0), f + iz * D + u * v * D * .17); if (d) d.setX(i, Math.min(1, d.getX(i) + w * (.35 + k * 1.1))); hit.push(i);
     }
-    if (!hit.length) continue; p.needsUpdate = true; if (d) d.needsUpdate = true; const old = n.clone(); g.computeVertexNormals(); const nn = g.attributes.normal; const T = new Set(hit); for (let i = 0; i < p.count; i++) { if (!T.has(i)) nn.setXYZ(i, old.getX(i), old.getY(i), old.getZ(i)); else if (nn.getX(i) * old.getX(i) + nn.getY(i) * old.getY(i) + nn.getZ(i) * old.getZ(i) < 0) nn.setXYZ(i, -nn.getX(i), -nn.getY(i), -nn.getZ(i)); } nn.needsUpdate = true;
+    if (!hit.length) continue; p.needsUpdate = true; if (d) d.needsUpdate = true; const old = n.clone(); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(p.count * 3), 3)); g.computeVertexNormals(); /* bytes are too coarse for small triangles: they came out black */ const nn = g.attributes.normal; const T = new Set(hit); for (let i = 0; i < p.count; i++) { if (!T.has(i)) nn.setXYZ(i, old.getX(i), old.getY(i), old.getZ(i)); else if (nn.getX(i) * old.getX(i) + nn.getY(i) * old.getY(i) + nn.getZ(i) * old.getZ(i) < 0) nn.setXYZ(i, -nn.getX(i), -nn.getY(i), -nn.getZ(i)); } nn.needsUpdate = true;
   }
 }
 // tear the bumper off one end: returns it as a loose piece, and leaves the dark metal behind it showing

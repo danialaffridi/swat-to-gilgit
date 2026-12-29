@@ -4,7 +4,7 @@ import { CM } from './auto.js';
 // r = back lamps, f = head lamps: [height, distance from the middle, width, height of the lamp] in metres. A distance of 0 is one lamp in the middle.
 // d = the body sits a little to one side. red = the model has no red glass of its own, so it gets some.
 export const LAMPS = {
-  alto: { r: [[.64, .635, .14, .17]], f: [[.47, .46, .19, .19]] },
+  alto: { r: [[.82, .6, .15, .17]], f: [[.735, .57, .2, .17]] },
   bolan: { r: [[.69, .63, .11, .15]], f: [[.6, .54, .14, .14]] },
   bus: { r: [[.76, .97, .3, .05], [.5, .95, .24, .07]], f: [[.6, .93, .3, .1]], red: 1 },
   camry: { r: [[.89, .6, .46, .12]], f: [[.72, .7, .26, .1]] },
@@ -19,7 +19,7 @@ export const LAMPS = {
   hiace: { r: [[.85, .735, .1, .18]], f: [[.86, .65, .26, .15]], red: 1 },
   lc300: { r: [[1.14, .68, .38, .16]], f: [[1, .77, .3, .1]] },
   markx: { r: [[.82, .5, .5, .08]], f: [[.7, .59, .34, .1]] },
-  mehran: { r: [[.69, .57, .16, .19]], f: [[.6, .53, .17, .12]] },
+  mehran: { r: [[.725, .61, .13, .15]], f: [[.632, .52, .25, .13]] },
   mustang: { r: [[.77, .71, .08, .16], [.77, .605, .08, .16], [.77, .5, .08, .16]], f: [[.66, .76, .12, .1]] },
   p911: { r: [[.755, .62, .34, .06], [.77, 0, .8, .025]], f: [[.73, .7, .2, .2]] },
   prado: { r: [[.9, .83, .11, .12]], f: [[.96, .53, .16, .16]] },
