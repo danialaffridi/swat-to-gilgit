@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Boxes, Mold, M, canvas, tex, vehicle } from './models.js';
 import { CARS, buildCar, load, loaded } from './cars.js';
+import { place } from './places.js';
 
 const FONT = 'Overpass,"Readex Pro",Arial,sans-serif', BRAND = { 'MARKHOR PETROLEUM': ['#c8201f', '#ffc61a'], 'KARAKORAM FUELS': ['#0b6b3f', '#f5d327'], 'INDUS PETROLEUM': ['#0d4fa3', '#ffffff'] };
 const lin = c => { const k = new THREE.Color(c); return [k.r * 255, k.g * 255, k.b * 255]; }, cyl = (a, b, h, n = 10) => new THREE.CylinderGeometry(a, b, h, n), ball = (r, n = 10) => new THREE.SphereGeometry(r, n, 7);
@@ -47,7 +48,7 @@ export function buildStop(W, s, night) {
   const g = W.geo, o = g.at(s.i), G = new THREE.Group(), hw = o.hw, Z = l => -(hw + l), a = g.at(s.i - s.hl / 10), b = g.at(s.i + s.hl / 10), gr = (b.z - a.z) / (s.hl * 2), I = new THREE.Group(), m = new Mold(), gl = new Mold(), wl = new Wall(), P = s.k === 1, white = [255, 255, 255];
   G.stop = s;
   { // the yard itself follows the road
-    const pos = [], nn = [], col = [], id = [], n = Math.ceil(s.hl / 4) * 2, L = [-.05, 1.2, s.D * .35, s.D * .7, s.D, s.D + 1.2], C = lin(P ? '#8d8b86' : s.k === 3 ? '#9a9084' : '#a3937a'); for (let k = 0; k <= n; k++) { const u = (k / n * 2 - 1), e = Math.abs(u) === 1, q = g.at(s.i + u * (s.hl + 1) / 10); L.forEach((l, j) => { const la = -(q.hw + l), sink = j === 5 || e ? -.45 : .035; pos.push(q.x - o.x + q.dy * la, q.z - o.z + sink, -(q.y - o.y - q.dx * la)); nn.push(0, 1, 0); const v = (.9 + hash(k + s.i, j) * .16) / 255; col.push(C[0] * v, C[1] * v, C[2] * v); }); if (k) for (let j = 0; j < 5; j++) { const p = k * 6 + j; id.push(p - 6, p + 1, p - 5, p - 6, p, p + 1); } }
+    const pos = [], nn = [], col = [], id = [], n = Math.ceil(s.hl / 4) * 2, D = s.pk || s.D, L = [-.05, 1.2, D * .35, D * .7, D, D + 1.2], C = lin(P ? '#8d8b86' : s.k === 3 ? '#9a9084' : '#a3937a'); for (let k = 0; k <= n; k++) { const u = (k / n * 2 - 1), e = Math.abs(u) === 1, q = g.at(s.i + u * (s.hl + 1) / 10); L.forEach((l, j) => { const la = -(q.hw + l), sink = j === 5 || e ? -.45 : .035; pos.push(q.x - o.x + q.dy * la, q.z - o.z + sink, -(q.y - o.y - q.dx * la)); nn.push(0, 1, 0); const v = (.9 + hash(k + s.i, j) * .16) / 255; col.push(C[0] * v, C[1] * v, C[2] * v); }); if (k) for (let j = 0; j < 5; j++) { const p = k * 6 + j; id.push(p - 6, p + 1, p - 5, p - 6, p, p + 1); } }
     const h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); h.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); h.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); h.setIndex(id); const q = new THREE.Mesh(h, P ? W.yMat : W.yMat2); q.receiveShadow = true; G.add(q);
     const bx = new Boxes(), line = (u0, u1, l, hy, w, f, y = 0) => { const N = Math.max(1, Math.round((u1 - u0) / 1.5)); for (let k = 0; k < N; k++) { const A = g.at(s.i + (u0 + (u1 - u0) * k / N) / 10), B = g.at(s.i + (u0 + (u1 - u0) * (k + 1) / N) / 10), p = q => [q.x - o.x - q.dy * (q.hw + l), q.z - o.z, -(q.y - o.y + q.dx * (q.hw + l))], c = p(A), d = p(B), D = Math.hypot(d[0] - c[0], d[2] - c[2]) || 1; bx.add((c[0] + d[0]) / 2, (c[1] + d[1]) / 2 + y + hy, (c[2] + d[2]) / 2, D / 2 + .01, hy, w, (d[0] - c[0]) / D, (d[2] - c[2]) / D, f(k), (d[1] - c[1]) / D); } };
     if (s.rest) { // kerb between the road and the yard, open at both ends; parking bays
@@ -56,10 +57,10 @@ export function buildStop(W, s, night) {
     }
     else if (P) { line(-13, 13, 2.2, .09, .55, k => k % 2 ? '#f2c21b' : '#24262a'); line(-12.5, 12.5, 2.2, .06, .4, () => '#5f7a3a', .1); }
     // low wall at the back and at both ends of a dhaba yard, whitewashed stones
-    else { line(-s.hl + .5, s.hl - .5, s.D - .1, .42, .18, k => k % 2 ? '#e9e2d2' : '#d8d0be', -.1); line(-s.hl + .4, s.hl - .4, s.D - .1, .05, .24, () => '#9a3324', .74); }
-    const w = new THREE.Mesh(bx.geo(), P ? W.pMat : W.cMat); w.castShadow = w.receiveShadow = true; G.add(w);
+    else if (s.k !== 4) { line(-s.hl + .5, s.hl - .5, s.D - .1, .42, .18, k => k % 2 ? '#e9e2d2' : '#d8d0be', -.1); line(-s.hl + .4, s.hl - .4, s.D - .1, .05, .24, () => '#9a3324', .74); }
+    if (bx.p.length) { const w = new THREE.Mesh(bx.geo(), P ? W.pMat : W.cMat); w.castShadow = w.receiveShadow = true; G.add(w); }
   }
-  if (s.rest) { rest(W, s, I, m, gl, wl, Z, white); const R = new THREE.Group(), a = new Mold(), b = new Mold(), c = new Wall(); pump(W, { ...s, hl: 30 }, R, a, b, c, Z, white); R.add(a.mesh(M.matte), c.mesh(W.bMat)); const q = b.mesh(M.glow); q.castShadow = false; R.add(q); R.position.x = s.px; I.add(R); } else if (P) pump(W, s, I, m, gl, wl, Z, white); else if (s.k === 3) hotel(W, s, I, m, gl, wl, Z, white); else dhaba(W, s, I, m, gl, wl, Z, white, g, o);
+  if (s.rest) { rest(W, s, I, m, gl, wl, Z, white); const R = new THREE.Group(), a = new Mold(), b = new Mold(), c = new Wall(); pump(W, { ...s, hl: 30 }, R, a, b, c, Z, white); R.add(a.mesh(M.matte), c.mesh(W.bMat)); const q = b.mesh(M.glow); q.castShadow = false; R.add(q); R.position.x = s.px; I.add(R); } else if (P) pump(W, s, I, m, gl, wl, Z, white); else if (s.k === 4) place(W, s, I, m, Z, o); else if (s.k === 3) hotel(W, s, I, m, gl, wl, Z, white); else dhaba(W, s, I, m, gl, wl, Z, white, g, o);
   I.add(m.mesh(M.matte)); I.children[I.children.length - 1].receiveShadow = true; if (gl.p.length) { const q = gl.mesh(M.glow); q.castShadow = false; I.add(q); } if (wl.P.length) I.add(wl.mesh(W.bMat));
   I.rotation.set(0, Math.atan2(o.dy, o.dx), Math.atan(gr), 'YZX'); G.add(I); G.position.y = o.z; G.inner = I; I.updateMatrix();
   return W.place(G, o.x, o.y);

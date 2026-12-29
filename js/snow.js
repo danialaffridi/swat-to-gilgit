@@ -15,11 +15,11 @@ const BODY = [
   `float k=smoothstep(-150.,150.,h), n=snN(vec2(vSn.x+vSn.z,vSn.y*2.4)*3.1+snw.z)*.5+snN(vec2(vSn.x-vSn.z,vSn.y*2.)*8.3)*.5; s=k*(.1+.85*smoothstep(.36,.62,n+.16*up)); c=vec3(.76,.79,.84);`];
 
 // where winter snow really comes down: the whole Shangla pass after Swat, the foot of Nanga Parbat, and the high road before Gilgit. [km from, full, full until, gone, snow line in metres]
-const ZONES = [[128, 150, 179, 192, 1200], [469, 474, 484, 489, 1130], [512, 518, 535, 540, 1290]];
+const ZONES = [[128, 150, 179, 192, 1200], [463, 468, 476, 480, 1130], [512, 518, 535, 540, 1290]];
 export class Snow {
   constructor(scene, W, G, q) {
     this.W = W; this.G = G; this.scene = scene; this.u = { value: new THREE.Vector4(1e5, 1, 0, 0) }; this.mode = 1; this.fall = 0; this.lie = 0; this.cut = 1.4; this.at = new THREE.Vector3(); this.wind = new THREE.Vector3(); this.men = []; this.hem = { c0: [], g0: [] };
-    for (const m of [W.tMat, W.fMat]) this.on(m, LAND); W.rMat.forEach((m, i) => this.on(m, ROADS, [13.9, 11, 9.2, 9.6, 11, 9.2, 12.8, 10.2, 8.4, 6.4][i])); for (const m of [W.pMat, W.gMat, W.cMat, W.kMat, W.yMat, W.yMat2, W.bMat]) this.on(m, THINGS); this.on(W.PL.mat, PLANTS);
+    for (const m of [W.tMat, W.fMat]) this.on(m, LAND); W.rMat.forEach((m, i) => this.on(m, ROADS, [13.9, 11, 9.2, 9.6, 11, 9.2, 12.8, 10.2, 8.4, 6.4][i])); for (const m of [W.pMat, W.gMat, W.cMat, W.kMat, W.crMat, W.mudMat, W.yMat, W.yMat2, W.bMat]) this.on(m, THINGS); this.on(W.PL.mat, PLANTS);
     this.flakes([4500, 12000, 18000][q]); this.bank(); this.base = { fog: new THREE.Color(), d: 0 }; this.grey = new THREE.Color(); this.tint = new THREE.Color();
   }
   // lay snow over a material: h is metres above the snow line, up how flat the surface lies

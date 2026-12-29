@@ -5,7 +5,7 @@ const mod = (v, n) => (v % n + n) % n, clamp = (v, a, b) => v < a ? a : v > b ? 
 export class Rain {
   constructor(scene, W, G, q, snd) {
     this.scene = scene; this.W = W; this.G = G; this.snd = snd; this.mode = 1; this.fall = 0; this.wet = 0; this.want = 0; this.next = 70 + Math.random() * 60; this.t = 0; this.flash = 0; this.bolt = 0; this.wait = 9; this.off = new THREE.Vector3(); this.u = { value: 0 }; this.sc = { value: new THREE.Color() }; this.grey = new THREE.Color(); this.tint = new THREE.Color();
-    W.rMat.forEach((m, i) => this.on(m, i === 5 || i === 9 ? 1 : 0)); for (const m of [W.tMat, W.fMat]) this.on(m, 2); for (const m of [W.cMat, W.kMat, W.yMat, W.yMat2, W.bMat]) this.on(m, 3); this.streaks([2600, 6000, 9000][q]); this.splash();
+    W.rMat.forEach((m, i) => this.on(m, i === 5 || i === 9 ? 1 : 0)); for (const m of [W.tMat, W.fMat]) this.on(m, 2); for (const m of [W.cMat, W.kMat, W.crMat, W.mudMat, W.yMat, W.yMat2, W.bMat]) this.on(m, 3); this.streaks([2600, 6000, 9000][q]); this.splash();
     this.cv = document.createElement('canvas'); this.cv.id = 'glass'; this.cv.hidden = true; document.body.insertBefore(this.cv, document.getElementById('peaks')); this.drops = []; this.arm = 0;
   }
   // rain on a surface: 0 tarred road, 1 dirt road, 2 land, 3 walls and stones. Runs after the snow cover, whose world position it uses

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Mold, M, canvas } from './models.js';
 import { board, fit } from './stops.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, rnd = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); }, wob = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = ss(0, 1, x - i), v = ss(0, 1, y - j), a = rnd(i, j) + (rnd(i + 1, j) - rnd(i, j)) * u, b = rnd(i, j + 1) + (rnd(i + 1, j + 1) - rnd(i, j + 1)) * u; return a + (b - a) * v; };
-export const SITES = [[15750, 15820], [16260, 16330], [16980, 17050], [48290, 48370], [51820, 51910], [52245, 52330]]; // the slope is on the left of all of them
+export const SITES = [[15750, 15820], [16260, 16330], [16980, 17050], [47080, 47160], [51820, 51910], [52245, 52330]]; // the slope is on the left of all of them
 const HALF = 5, NU = 30, NL = 52, FAR = 112, PUFF = 340, ROCK = 70, CLEAR = 9;
 
 export class Avalanche {
