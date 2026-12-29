@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { canvas, tex } from './models.js';
 import { CARS, GROUPS, GRIP } from './cars.js';
 import { ENGINES, fitted } from './sound.js';
+import { PARTS as ME } from './me.js';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, $ = id => document.getElementById(id);
 export function room(R) {
@@ -23,7 +24,12 @@ export function room(R) {
   const G = { S, cam, to: null, a: .75, e: .2, drag: 0, car: null, twin: null,
     put(car) { this.out(); this.car = car; car.position.set(0, car.ride || 0, 0); car.rotation.set(0, 0, 0); car.visible = true; for (const w of car.wheels) w.h.rotation.y = w.front ? .32 : 0; S.add(car); this.twin = car.clone(); this.twin.traverse(o => { if (o.isMesh) o.castShadow = false; if (o.isSprite) o.visible = false; }); flip.add(this.twin); },
     out() { if (this.twin) flip.remove(this.twin); this.twin = null; if (this.car) { S.remove(this.car); for (const w of this.car.wheels) w.h.rotation.y = 0; } this.car = null; },
-    view(dt, w, h) { if (!this.car) return; const s = this.car.S, big = Math.max(s.L, s.H * 1.8, 3.1); if (this.to && !this.drag) { let e = this.to[0] - this.a; e -= Math.round(e / 6.2832) * 6.2832; const k = 1 - Math.exp(-dt * 4); this.a += e * k; this.e += (this.to[1] - this.e) * k; } else if (!this.drag) this.a += dt * .16; cam.aspect = w / h; const narrow = w < 820; cam.fov = narrow ? 44 : 34; const d = Math.min(narrow ? big * 2.25 + 1.5 : big * 1.75 + 2.2, 13), y = s.H * .45; cam.position.set(Math.cos(this.a) * d * Math.cos(this.e), y + Math.sin(this.e) * d + .3, Math.sin(this.a) * d * Math.cos(this.e)); cam.position.x = clamp(cam.position.x, -12.2, 12.2); cam.position.z = clamp(cam.position.z, -10.2, 10.2); cam.lookAt(0, y, 0); cam.setViewOffset(w, h, h < 480 ? w * .08 : narrow ? 0 : -Math.min(150, w * .11), h < 480 ? 0 : narrow ? h * (this.to ? .2 : .14) : h * (this.to ? .2 : .13), w, h); cam.updateProjectionMatrix(); } };
+    // your own person stands next to the car; look(zoom) brings the camera to him, near 1 = his face
+    man: null, near: 0, nz: 0,
+    who(b) { this.man?.free(); if (this.mt) flip.remove(this.mt); this.mt = null; this.man = b; if (b) b.into(S); },
+    self(dt, w, h) { const b = this.man, L = this.car.S.L / 2 + 1.15, z = .9; b.move(dt, 0, L, z, 0, 0); if (b.b && !this.mt) { this.mt = b.b.q.clone(); this.mt.castShadow = false; flip.add(this.mt); } if (this.mt && b.b) { this.mt.position.copy(b.b.q.position); this.mt.rotation.copy(b.b.q.rotation); }
+      this.nz += (this.near - this.nz) * (1 - Math.exp(-dt * 5)); const n = this.nz, tall = w < 820 || h < 480, k = (tall ? 5.9 : 6.6) * (1 - n) + (tall ? 1.75 : 1.75) * n, y = .82 * (1 - n) + 1.6 * n, e = Math.max(-.06, this.e - .1); cam.aspect = w / h; cam.fov = w < h ? 44 : 34; cam.position.set(clamp(L + Math.cos(this.a) * k * Math.cos(e), -12.2, 12.2), Math.max(.25, y + Math.sin(e) * k), clamp(z + Math.sin(this.a) * k * Math.cos(e), -10.2, 10.2)); cam.lookAt(L, y, z); const up = h < 480 ? .02 : w < 820 ? .13 : .1 * (1 - n) + .1 * n, right = h < 480 ? .16 : 0; cam.setViewOffset(w, h, w * right, h * up, w, h); cam.updateProjectionMatrix(); },
+    view(dt, w, h) { if (!this.car) return; if (this.man) return this.self(dt, w, h); if (this.car && cam.view) cam.clearViewOffset(); const s = this.car.S, big = Math.max(s.L, s.H * 1.8, 3.1); if (this.to && !this.drag) { let e = this.to[0] - this.a; e -= Math.round(e / 6.2832) * 6.2832; const k = 1 - Math.exp(-dt * 4); this.a += e * k; this.e += (this.to[1] - this.e) * k; } else if (!this.drag) this.a += dt * .16; cam.aspect = w / h; const narrow = w < 820; cam.fov = narrow ? 44 : 34; const d = Math.min(narrow ? big * 2.25 + 1.5 : big * 1.75 + 2.2, 13), y = s.H * .45; cam.position.set(Math.cos(this.a) * d * Math.cos(this.e), y + Math.sin(this.e) * d + .3, Math.sin(this.a) * d * Math.cos(this.e)); cam.position.x = clamp(cam.position.x, -12.2, 12.2); cam.position.z = clamp(cam.position.z, -10.2, 10.2); cam.lookAt(0, y, 0); cam.setViewOffset(w, h, h < 480 ? w * .08 : narrow ? 0 : -Math.min(150, w * .11), h < 480 ? 0 : narrow ? h * (this.to ? .2 : .14) : h * (this.to ? .2 : .13), w, h); cam.updateProjectionMatrix(); } };
   return G;
 }
 
@@ -37,7 +43,7 @@ export function figures(id, s) {
   for (const r of rows) r[1] ||= r[2] + '%'; const best = rows.slice(0, 5).reduce((a, r) => a + r[2], 0) / 5;
   return { rows, all: pc(best), line: `${e.n}. ${BOX[e.box]}, ${e.box === 'cvt' ? '6 steps in manual' : e.gears + ' gears'}. ${s.dr === '4x4' ? '4x4' : s.dr === 'AWD' ? 'All-wheel drive' : s.dr === 'FWD' ? 'Front-wheel drive' : 'Rear-wheel drive'}.` };
 }
-export function garageUI({ list, spec, pic, get, pick, colours, getCol, setCol, PARTS, mods, fits, cash, buy, wear, look, hear, hornOn, hornOff, close }) {
+export function garageUI({ list, spec, pic, get, pick, colours, getCol, setCol, PARTS, mods, fits, cash, buy, wear, look, hear, hornOn, hornOff, close, self }) {
   const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }, order = GROUPS.flatMap((_, i) => list.filter(k => spec(k).g === i)); let busy = 0;
   const go = async k => { if (busy) return; busy = 1; mods.trial = null; await pick(k); busy = 0; show(); }, step = d => go(order[(order.indexOf(get()) + d + order.length) % order.length]);
   // seven-sided figure: the further out, the better
@@ -50,6 +56,11 @@ export function garageUI({ list, spec, pic, get, pick, colours, getCol, setCol, 
     const box = $('gcars'), top = box.scrollTop; box.replaceChildren(...GROUPS.flatMap((g, i) => { const L = order.filter(k => spec(k).g === i), h = mk('button', 'cat', g), n = mk('span', '', L.length); h.append(n); h.setAttribute('aria-expanded', openG === i); if (s.g === i) h.classList.add('here'); h.onclick = () => { openG = openG === i ? -1 : i; box.scrollTop = 0; show(); }; if (openG !== i) return [h]; const d = mk('div'); d.append(...L.map(k => { const c = spec(k), b = mk('button', 'one'), im = mk('img'), t = mk('span'); im.src = pic(k); im.alt = ''; im.loading = 'lazy'; t.append(mk('b', '', c.n), mk('small', '', `${Math.round(c.vmax * 3.6)} km/h, ${c.hp} hp`)); b.append(im, t); b.setAttribute('aria-pressed', k === id); b.onclick = async () => { if (k === get()) return; b.classList.add('ld'); await go(k); }; return b; })); return [h, d]; })); box.scrollTop = top; { const c = box.querySelector('.one[aria-pressed=true]'); if (c && at !== id) c.scrollIntoView({ block: 'nearest', inline: 'nearest' }); at = id; }
     $('gcol').hidden = id === 'truck'; $('gcol').replaceChildren(...colours.map((c, i) => { const b = mk('button', 'sw'); b.style.background = c || 'conic-gradient(#c2183a,#f4b81c,#1f8f5a,#17508c,#c2183a)'; b.ariaLabel = c ? 'Colour ' + i : 'Original colour'; b.setAttribute('aria-pressed', i === getCol()); b.onclick = () => { setCol(i); show(); }; return b; }));
   };
+  // your own person: chips for what to change, then colours or choices
+  let mk0 = 'f'; const person = on => { $('gmp').hidden = !on; $('gpt').hidden = true; for (const q of ['#ge', '#gar .gfig', '#gar .gr']) document.querySelector(q).hidden = on; $('gar').classList.toggle('me', on); self.show(on); if (on) { $('gn').textContent = 'My character'; dress(); } else show(); };
+  const dress = () => { const m = self.get(), p = ME.find(q => q[0] === mk0); self.near(/^[fsbmhkq]$/.test(mk0)); $('gmc').replaceChildren(...ME.filter(q => q[0] !== 'q' || m.k).map(q => { const b = mk('button', '', q[1]); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', q[0] === mk0); b.onclick = () => { mk0 = q[0]; dress(); }; return b; })); const sel = $('gmc').querySelector('[aria-selected=true]'); sel?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    $('gmo').replaceChildren(...p[2].map((c, i) => { const col = c[0] === '#', none = c === '', b = mk('button', col ? 'sw' : 'pl', col ? null : none ? 'None' : c); if (col) { b.style.background = c; b.ariaLabel = p[1] + ' colour ' + (i + 1); } b.setAttribute('aria-pressed', m[mk0] === i); b.onclick = () => { self.set({ ...m, [mk0]: i }); dress(); }; return b; })); };
+  $('gmeb').onclick = async () => { if (busy) return; await off(); part = null; parts(false); person(true); }; $('gmx').onclick = () => person(false); $('gmr').onclick = () => { self.set(Object.fromEntries(ME.map(([k, , L]) => [k, Math.floor(Math.random() * L.length)]))); dress(); };
   // changing parts: chips for the kind of part, then a card for each choice
   let part = null, last = 'engine'; const rs = n => 'Rs ' + Math.round(n).toLocaleString('en'), parts = v => { part = v ? last : null; $('gpt').hidden = !v; for (const q of ['#ge', '#gar .gfig', '#gar .gr']) document.querySelector(q).hidden = !!v; $('gar').classList.toggle('mod', !!v); if (v) shop(true); else { look(null); off(); } };
   // a part you have not bought is only shown on the car. Buy keeps it, everything else takes it off again
@@ -63,5 +74,5 @@ export function garageUI({ list, spec, pic, get, pick, colours, getCol, setCol, 
   };
   $('gmod').onclick = () => parts(true); $('gpb').onclick = () => parts(false);
   $('gpv').onclick = () => step(-1); $('gnx').onclick = () => step(1); $('ghear').onclick = hear; $('gx').onclick = async () => { if (busy) return; await off(); close(); }; const h = $('ghorn'); h.onpointerdown = e => { e.preventDefault(); h.setPointerCapture(e.pointerId); hornOn(); }; h.onpointerup = h.onpointercancel = h.onlostpointercapture = hornOff; h.oncontextmenu = e => e.preventDefault();
-  return { open() { $('gar').hidden = false; parts(false); show(); }, show };
+  return { open() { $('gar').hidden = false; person(false); parts(false); show(); }, show };
 }
