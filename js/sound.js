@@ -86,15 +86,16 @@ export class Gearbox {
     else { // it changes gear by itself. Boxes with many gears jump over some, so that each pull is long enough to hear; a CVT steps in the same way
       const T = this.top, n = this.n, lim = k => e.idle + (e.red - e.idle) * k, at = g => v * e.red / T[g - 1], up = lim(.3 + .64 * thr), hard = thr > .5;
       if (this.wait <= 0) {
-        if (this.g < n && at(this.g) > up) { let g = this.g + 1; while (g < n && T[g - 1] / T[this.g - 1] < 1.4 && at(g + 1) > lim(hard ? .4 : .12)) g++; this.g = g; this.wait = .7; this.cut = e.box === 'man' ? .28 : .13; this.shifted = 1; }
+        if (this.g < n && at(this.g) > up) { let g = this.g + 1; while (g < n && T[g - 1] / T[this.g - 1] < 1.28 && at(g + 1) > lim(hard ? .4 : .12)) g++; this.g = g; this.wait = .7; this.cut = e.box === 'man' ? .28 : .13; this.shifted = 1; }
         else if (this.g > 1 && at(this.g) < lim(.1 + .32 * thr)) { let g = this.g - 1; while (g > 1 && at(g) < lim(.1 + .32 * thr) && at(g - 1) < up * .9) g--; if (at(g) < up * .94) { this.g = g; this.wait = .5; this.cut = .1; } }
       }
       // off the pedal, a modern box lets the engine drop into its long cruising gear
       const long = (e.box === 'cvt' || e.gears > 5) && this.g > 2 && thr < .3 ? .7 : 1; this.od += (long - this.od) * Math.min(1, dt * (long < 1 ? 1.1 : 6)); want = at(this.g) * this.od; if (this.g === 1) want = Math.max(want, lim((e.box === 'cvt' ? .38 : .3) * thr));
     }
-    if (neutral) want = e.idle + (e.red - e.idle) * thr * .8; want = Math.min(e.red, Math.max(e.idle, want)); const rate = (this.manual ? 14 : want > this.rpm ? 5.5 : 7) * dt; this.rpm += (want - this.rpm) * Math.min(1, rate); this.load += ((this.cut > 0 ? 0 : thr) - (this.load ||= 0)) * Math.min(1, dt * 9); return this.rpm;
+    if (neutral) want = e.idle + (e.red - e.idle) * thr * .8; want = Math.min(e.red, Math.max(e.idle, want)); const rate = (this.manual ? 14 : want > this.rpm ? 5.5 : 7) * dt; this.rpm += (want - this.rpm) * Math.min(1, rate); this.load += ((this.cut > 0 ? 0 : thr) - (this.load ||= 0)) * Math.min(1, dt * 9); // what is heard while a gear goes in: an automatic hardly lets go, a clutch lets go for a moment, and the engine never falls silent
+    this.heard += ((this.cut > 0 && thr > .15 ? thr * (e.box === 'man' ? .5 : .8) : thr) - this.heard) * Math.min(1, dt * 13); return this.rpm;
   }
-  load = 0; od = 1;
+  load = 0; od = 1; heard = 0;
 }
 
 /* ---------- recordings ---------- */
@@ -113,7 +114,6 @@ class Loops {
   constructor(c, out, id) {
     this.c = c; this.id = id; this.e = ENGINES[id]; this.out = c.createGain(); this.out.gain.value = 0; this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.Q.value = .4; this.lp.frequency.value = 900; this.low = c.createBiquadFilter(); this.low.type = 'lowshelf'; this.low.frequency.value = 160; this.low.gain.value = 3; this.lp.connect(this.low).connect(this.out); this.out.connect(out); this.L = []; this.src = []; this.boost = 0; this.ph = 0;
     bank(c, id).then(L => { if (this.dead) return; for (const l of L) { const s = c.createBufferSource(), g = c.createGain(); s.buffer = l.b; s.loop = true; g.gain.value = 0; s.connect(g).connect(this.lp); s.start(0, Math.random() * l.b.duration); this.L.push({ s, g, f: l.f }); this.src.push(s); } this.ok = 1; }).catch(() => { if (!this.dead) this.synth(); });
-    if (this.e.turbo) { const w = this.w = c.createOscillator(), g = this.wg = c.createGain(); w.type = 'sine'; g.gain.value = 0; w.connect(g).connect(this.out); w.start(); this.src.push(w); }
   }
   synth() { const c = this.c; for (const rpm of steps(this.id)) { const { d, rpm: exact } = loop(this.id, rpm, 1), b = c.createBuffer(1, d.length, RATE); b.copyToChannel(d, 0); const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(this.lp); s.start(); this.L.push({ s, g, f: exact / 120 * this.e.f.length }); this.src.push(s); } }
   set(rpm, load, gain, dt = .03) {
@@ -122,7 +122,7 @@ class Loops {
       S.forEach((q, j) => { const a = j === k ? Math.cos(f * 1.5708) : j === k + 1 ? Math.sin(f * 1.5708) : 0; q.g.gain.setTargetAtTime(a, t, .035); if (a > 0) q.s.playbackRate.setTargetAtTime(Math.min(1.7, Math.max(.6, F / q.f)), t, .025); });
       this.lp.frequency.setTargetAtTime(Math.min(15000, (700 + 1500 * r) * (1 + load * (5 + 6 * r))), t, .05);
     }
-    this.boost += (load * Math.min(1, r * 1.7) - this.boost) * Math.min(1, dt * (load > .3 ? 1.6 : 6)); if (this.w) { this.w.frequency.setTargetAtTime(2600 + 6200 * this.boost, t, .06); this.wg.gain.setTargetAtTime(e.turbo * this.boost ** 2 * .012, t, .06); }
+    this.boost += (load * Math.min(1, r * 1.7) - this.boost) * Math.min(1, dt * (load > .3 ? 1.6 : 6));
     this.out.gain.setTargetAtTime(gain * e.lv * (.5 + .45 * r + .4 * load), t, .05);
   }
   stop() { this.dead = 1; const t = this.c.currentTime; this.out.gain.setTargetAtTime(0, t, .04); for (const s of this.src) s.stop(t + .3); setTimeout(() => this.out.disconnect(), 500); }
@@ -196,7 +196,6 @@ export class Engine {
     this.out = c.createGain(); this.out.gain.value = 0; this.pre = c.createGain(); const sh = c.createWaveShaper(); sh.curve = CURVE; sh.oversample = '2x'; this.post = c.createGain(); const cap = this.cap = c.createWaveShaper(); cap.curve = CAP; this.lp = eq('lowpass', 1200, 0, .5); this.pull = eq('peaking', 240, 0, .8);
     this.pre.gain.value = .25; this.post.gain.value = 2; const line = [eq('highpass', 34, 0), ...BAND.map((f, i) => eq(i < 5 ? 'peaking' : 'highshelf', f, tone[i], 1)), this.pre, sh, this.post, this.pull, this.lp, this.out, cap]; for (let i = 1; i < line.length; i++) line[i - 1].connect(line[i]);
     const dry = this.dry = c.createGain(), wet = this.wet = c.createGain(), air = c.createConvolver(); air.normalize = false; air.buffer = room(c); dry.gain.value = .74; wet.gain.value = .27; cap.connect(dry).connect(out); cap.connect(air).connect(wet).connect(out);
-    if (e.turbo) { const w = this.w = c.createOscillator(), g = this.wg = c.createGain(); w.type = 'sine'; g.gain.value = 0; w.connect(g).connect(this.out); w.start(); }
     Promise.all([player(c), reel(c, fam)]).then(([p, bank]) => { if (this.dead) return p.end(); this.p = p; p.tell({ bank, N: e.f.length, s: size, rough: .02 + e.rough * .3, f: this.f, now: 1 }); p.node.connect(line[0]); this.ok = 1; }).catch(() => { if (!this.dead) { this.spare = new Loops(c, out, id); this.ok = 1; } });
   }
   set(rpm, load, gain, dt = .03) {
@@ -204,10 +203,10 @@ export class Engine {
     const t = this.c.currentTime, e = this.e, r = Math.max(0, (rpm - e.idle) / (e.red - e.idle)); this.ph += dt; const wob = 1 + (1 - Math.min(1, r * 6)) * .012 * (Math.sin(this.ph * 7.3) + Math.sin(this.ph * 17.1) * .6);
     this.f = rpm / 120 * e.f.length * wob; this.p?.tell({ f: this.f });
     const k = 1 + this.drive * load * (.45 + .55 * r); this.pre.gain.setTargetAtTime(.25 * k, t, .03); this.post.gain.setTargetAtTime(2 / k ** .72, t, .03); this.pull.gain.setTargetAtTime(4 * load - 1.5, t, .05); this.lp.frequency.setTargetAtTime(Math.min(15000, (1250 + 1650 * r) * (1 + load * (3.5 + 5 * r))), t, .05);
-    this.boost += (load * Math.min(1, r * 1.7) - this.boost) * Math.min(1, dt * (load > .3 ? 1.6 : 6)); if (this.w) { this.w.frequency.setTargetAtTime(2600 + 6200 * this.boost, t, .06); this.wg.gain.setTargetAtTime(e.turbo * this.boost ** 2 * .012, t, .06); }
+    this.boost += (load * Math.min(1, r * 1.7) - this.boost) * Math.min(1, dt * (load > .3 ? 1.6 : 6));
     this.out.gain.setTargetAtTime(this.ok ? gain * this.vol * (.5 + .36 * r + load * (.26 + .36 * r)) : 0, t, .05);
   }
-  stop() { this.dead = 1; this.spare?.stop(); const t = this.c.currentTime; this.out.gain.setTargetAtTime(0, t, .04); this.w?.stop(t + .3); setTimeout(() => { this.p?.end(); this.cap.disconnect(); this.dry.disconnect(); this.wet.disconnect(); }, 500); }
+  stop() { this.dead = 1; this.spare?.stop(); const t = this.c.currentTime; this.out.gain.setTargetAtTime(0, t, .04); setTimeout(() => { this.p?.end(); this.cap.disconnect(); this.dry.disconnect(); this.wet.disconnect(); }, 500); }
 }
 
 // a passing vehicle: one recording, bent by its speed towards or away from us

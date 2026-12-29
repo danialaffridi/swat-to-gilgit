@@ -12,14 +12,14 @@ export class Core {
     this.b = { x, n, cs, cl, end, seg, lv, dr, used, t, hz: Float64Array.from(cl, l => this.rate / l * n) }; const o = this.b.hz.slice().sort(); this.lo = o[Math.min(t - 1, 14)]; this.hi = o[Math.max(0, t - 30)]; this.k = -1; this.left = 0; this.turn = 0;
   }
   pick(f) { // the best place in the recording for this speed: same revs, same direction, not heard just now
-    const { hz, dr, end, seg, lv, used, t } = this.b, d = Math.max(-.03, Math.min(.03, this.dir)), here = this.k > 0 ? seg[this.k - 1] : -1; let best = 0, bs = 1e9;
+    const { hz, dr, end, seg, lv, used, t } = this.b, d = Math.max(-.008, Math.min(.03, this.dir)), here = this.k > 0 ? seg[this.k - 1] : -1; let best = 0, bs = 1e9;
     for (let i = 0; i < t; i++) { const run = end[i] - i, off = Math.abs(Math.log(hz[i] / f)), age = this.turn - used[i], c = off * 26 + Math.max(0, off - .06) * 60 + Math.abs(dr[i] - d) * 30 + (run < 6 ? (6 - run) * .35 : 0) + (age < 80 ? (80 - age) * .02 : 0) + (seg[i] !== here ? 2.6 : 0) + (lv[i] > 1.5 || lv[i] < .6 ? 3 : 0) + this.rnd() * .4; if (c < bs) { bs = c; best = i; } }
     this.k = best; this.left = Math.max(14, (.7 + this.rnd()) * this.f / this.N) | 0; // stay for about a second
   }
   fire() {
     const b = this.b, n = b.n; let f = this.f / this.s;
     f = Math.max(this.lo, Math.min(this.hi, f)); if (this.k < 0) this.pick(f); else if (++this.j >= this.N) { // a whole turn of the engine is over: go on to the next one, or to a better place
-      this.j = 0; this.k++; this.turn++; this.left--; const off = this.k < b.end[this.k - 1] ? Math.abs(Math.log(b.hz[this.k] / f)) : 9; if (off > 1 || this.left <= 0 || off > .1) { const o = this.k - 1; this.pick(f); if (off < 1 && Math.abs(Math.log(b.hz[this.k] / f)) > off * .8) { this.k = o + 1; this.left = 12; } }
+      this.j = 0; this.k++; this.turn++; this.left--; const off = this.k < b.end[this.k - 1] ? Math.abs(Math.log(b.hz[this.k] / f)) : 9; if (off > 1 || this.left <= 0 || off > (Math.abs(this.dir) > .012 ? .26 : .1)) { const o = this.k - 1; this.pick(f); if (off < 1 && Math.abs(Math.log(b.hz[this.k] / f)) > off * .8) { this.k = o + 1; this.left = 12; } }
     }
     b.used[this.k] = this.turn; const w = b.cl[this.k] / n, src = b.hz[this.k], q = this.f / src, r = this.s * Math.max(.75, Math.min(1.3, (q / this.s) ** .4)); let g = this.g.find(g => !g.on); if (!g) return;
     g.on = 1; g.r = r; g.h = w; g.p = -w; g.c = b.cs[this.k] + (this.j % n) * w; const gap = this.rate / this.f, laid = w / r; g.a = Math.max(.8, Math.min(1.25, b.lv[this.k])) * Math.sqrt(Math.min(1, gap / laid)) * (1 + (this.rnd() - .5) * this.rough); g.d = 1 / r; g.lag = 0;
