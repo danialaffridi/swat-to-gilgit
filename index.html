@@ -4,25 +4,23 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&family=Reem+Kufi:wght@600;700&display=swap">
 <link rel="stylesheet" href="style.css">
+<link rel="icon" href="data/logo/icon.svg" type="image/svg+xml"><link rel="icon" href="data/logo/48.png" sizes="48x48"><link rel="apple-touch-icon" href="data/logo/apple.png"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#8e1250">
+<meta property="og:title" content="Swat to Gilgit"><meta property="og:description" content="Drive the real road from the Swat Motorway to Gilgit"><meta property="og:type" content="website"><meta property="og:url" content="https://danialaffridi.github.io/swat-to-gilgit/"><meta property="og:image" content="https://danialaffridi.github.io/swat-to-gilgit/data/logo/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 </head><body>
 <canvas id="c" aria-label="Driving game"></canvas>
 <div id="peaks"><p hidden><span></span></p><p hidden><span></span></p><p hidden><span></span></p></div>
 
-<div id="load"><h1>Swat to Gilgit</h1><svg class="rise" viewBox="0 0 320 90" aria-hidden="true"><path id="lp" pathLength="100" d="M2 82 40 78 62 66 92 70 118 40 134 12 152 46 176 62 214 54 240 58 268 36 290 42 318 28"/></svg><div class="track"><div id="bar"></div></div><p id="lm">Building the mountains and roads…</p></div>
+<div id="load"><h1><img src="data/logo/hero.svg" width="720" height="712" alt="Swat to Gilgit"></h1><div class="track"><div id="bar"></div></div><p id="lm">Building the mountains and roads…</p></div>
 <div id="wait" hidden><p>Building the road…</p><div class="track"><div id="wp"></div></div></div>
 
-<main id="menu" hidden>
-  <header><h1>Swat to Gilgit</h1><p>546 km of real road, from maps</p></header>
-  <nav><button id="frbtn">Play with friends</button><button id="mapb">Map</button><button id="setb">Settings</button></nav>
-  <section id="sheet">
-    <canvas id="ridge" aria-hidden="true"></canvas>
-    <div class="body">
-      <div id="picks" role="tablist"></div>
-      <div id="cards"></div>
-      <div class="cta"><button id="vcard"><img id="vpic" alt=""><span><b id="vn"></b><small id="vs"></small></span><i>Garage</i></button><button id="go" class="btn">Start driving</button></div>
-    </div>
-  </section>
-</main>
+<main id="menu" hidden><div id="side">
+  <h1><img src="data/logo/wide.svg" alt="Swat to Gilgit"></h1>
+  <button id="go" class="main"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span><b id="gob"></b><small id="gos"></small></span></button>
+  <button id="vcard"><img id="vpic" alt=""><span><b>Garage</b><small id="vn"></small></span></button>
+  <button id="mapb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg><span><b>Maps</b><small>Towns, hotels, rest areas, snow</small></span></button>
+  <button id="mfr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 20c0-4 3-6 7-6s7 2 7 6M16 3.500a4 4 0 0 1 0 7M18 14.500c2.500.8 4 2.700 4 5.500"/></svg><span><b id="frbtn">Play with friends</b></span></button>
+  <button id="setb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500v5M8 14.500v5"/></svg><span><b>Settings</b></span></button>
+</div></main>
 
 <div id="set" class="dlg" role="dialog" aria-labelledby="sett" hidden><div>
   <header><h2 id="sett">Settings</h2><button id="setx" class="btn alt">Close</button></header>
@@ -69,7 +67,9 @@
 <div id="panel" role="dialog" aria-labelledby="pt"><div><h2 id="pt"></h2><p id="stars"><i>★</i><i>★</i><i>★</i></p><p id="pd"></p><div id="pb"></div></div></div>
 <div id="bed" hidden><i></i><div><small id="bedn"></small><b id="bedc"></b><span id="bedd"></span></div></div>
 <div id="dead" role="alertdialog" aria-labelledby="dt" aria-describedby="dwhy" hidden><i></i><i></i><div><h2 id="dt">YOU DIED</h2><p id="dwhy"></p><small>Slow down. Someone is waiting for you at home.</small><div><button id="dagain" class="btn">Try again</button><button id="dmenu" class="btn alt">Menu</button></div></div></div>
-<div id="map" hidden><header><h2>Tap to start there</h2><button id="mx" class="btn alt">Back</button></header><div id="mz" class="seg"></div><canvas id="mc"></canvas><ul><li style="--c:#0a8f9c">Motorway</li><li style="--c:#4f9bd9">Highway, city</li><li style="--c:#8a5cc0">Mountain road</li><li style="--c:#d81b60">Old KKH</li><li style="--c:#f0803c">New KKH</li><li style="--c:#7a5230">Jeep track</li></ul><div id="towns"></div></div>
+<div id="map" hidden><header><h2>Pick a place to start</h2><button id="mx" class="btn alt">Back</button></header>
+<section class="places"><div id="picks" role="tablist"></div><div id="cards"></div></section>
+<section class="chart"><div id="mz" class="seg"></div><div class="mw"><canvas id="mc"></canvas><i id="mpin" hidden></i></div><ul><li style="--c:#0a8f9c">Motorway</li><li style="--c:#4f9bd9">Highway, city</li><li style="--c:#8a5cc0">Mountain road</li><li style="--c:#d81b60">Old KKH</li><li style="--c:#f0803c">New KKH</li><li style="--c:#7a5230">Jeep track</li></ul></section></div>
 
 <script src="js/geo.js"></script>
 <script type="importmap">{"imports":{"three":"./js/three.module.min.js"}}</script>
