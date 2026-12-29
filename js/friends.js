@@ -19,8 +19,8 @@ export class Friends {
     if (WEB) { $('frw').textContent = 'Tell your friends this code, or send them the invite link. No account is needed. Players connect straight to each other, so share it only with people you know.'; $('fri').querySelector('.gb').append($('frcp')); $('frcp').hidden = false;
       $('frcp').onclick = async () => { const u = location.origin + location.pathname + '?room=' + this.code; try { await navigator.clipboard.writeText(u); this.say('Link copied. Send it to your friends.'); } catch { this.say(u); } };
       const c = new URLSearchParams(location.search).get('room'); if (/^\d{4}$/.test(c || '')) { history.replaceState(null, '', location.pathname); this.ask = c; } }
-    { const box = $('room'), i = $('chi'), narrow = matchMedia('(max-width:820px),(max-height:480px)').matches; for (const e of ['keydown', 'keyup']) box.addEventListener(e, v => { v.stopPropagation(); if (v.key === 'Escape') i.blur(); }); $('chf').lastElementChild.onpointerdown = e => e.preventDefault(); i.onfocus = () => g.release(); // typing never drives the car
-      $('chf').onsubmit = e => { e.preventDefault(); this.chat(i.value); i.value = ''; i.blur(); }; const shut = v => { box.classList.toggle('shut', v); $('rmh').setAttribute('aria-expanded', !v); }; $('rmh').onclick = () => { shut(!box.classList.contains('shut')); $('rmh').blur(); }; if (narrow) shut(false);
+    { const box = $('room'), i = $('chi'); for (const e of ['keydown', 'keyup']) box.addEventListener(e, v => { v.stopPropagation(); if (v.key === 'Escape') i.blur(); }); $('chf').lastElementChild.onpointerdown = e => e.preventDefault(); i.onfocus = () => g.release(); // typing never drives the car
+      $('chf').onsubmit = e => { e.preventDefault(); this.chat(i.value); i.value = ''; i.blur(); }; const shut = v => { box.classList.toggle('shut', v); $('rmh').setAttribute('aria-expanded', !v); }; $('rmh').onclick = () => { shut(!box.classList.contains('shut')); $('rmh').blur(); };
       i.placeholder = matchMedia('(pointer:coarse)').matches ? 'Message' : 'Press Enter to chat'; addEventListener('keydown', e => { if (e.key === 'Enter' && !e.repeat && this.r && !box.hidden && $('fr').hidden && box.offsetParent !== undefined && box.offsetWidth && (document.activeElement === document.body || !document.activeElement)) { e.preventDefault(); i.focus(); } }); setInterval(() => this.side(), 500); }
     $('frm').onclick = () => this.create(); $('frx').onclick = () => this.close(); $('frl').onclick = () => this.leave(); $('frg').onclick = () => { const f = [...this.L.values()].filter(q => q.on).sort((a, b) => b.i - a.i)[0]; this.close(); f ? this.to(f) : g.start(); };
   }
@@ -73,7 +73,7 @@ export class Friends {
       if (Array.isArray(q.y)) for (const m of q.y.slice(0, 3)) { if (!Array.isArray(m)) continue; const n = num(m[0], 0, 1e9), t = words(m[1]); if (n <= (f.cn || 0) || !t) continue; f.cn = n; f.msg = t; f.mt = performance.now(); this.line(f.name, t, f.tint); this.g.ping?.(); }
     }
     for (const [k, f] of this.L) if (!live.has(k)) { this.drop(f); this.L.delete(k); this.g.toast(f.name + ' left the room'); }
-    if (!$('fr').hidden) this.show(); $('frb').textContent = this.L.size + 1;
+    if (!$('fr').hidden) this.show(); $('frb').textContent = $('dotn').textContent = this.L.size + 1; $('dotn').hidden = $('frh').hidden;
   }
   send() {
     if (!this.r) return; const D = this.g.P, m = this.g.driving() ? 1 : 0, r = v => Math.round(v * 100) / 100, q = { n: this.name, t: this.g.cfg.pl || '', c: this.g.cfg.veh, k: this.g.cfg.col, o: this.g.parts(), m, i: Math.round(D.i), x: r(D.x), y: r(D.y), z: r(D.z), h: Math.round(D.h * 1000) / 1000, p: r(D.pitch), r: r(D.roll), v: r(D.v), s: r(D.st), b: this.g.honk() ? 1 : 0, d: Math.round(D.dmg), w: D.last || null }; { const y = (this.said || []).filter(m => performance.now() - m[2] < 15000).map(m => [m[0], m[1]]); if (y.length) q.y = y; } const s = JSON.stringify(q);
