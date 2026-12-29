@@ -122,7 +122,7 @@ class Geo {
   }
   // interchange ramps, overpasses and side roads: [half width, isRamp, near from, near to, dx dy dz ..., bridge points]
   addRoads(L) { // the motorway runs without interchanges: its ramps, crossings and side roads are left out
-    L = L.filter(r => r[2] > 8300 && !r[1]);
+    L = L.filter(r => r[2] > 8300 && r[2] < 14650 && !r[1]); // in the mountains there is one road only
     this.ex = L.map(r => { const n = r[4].length / 3, e = { hw: r[0], link: r[1], i0: r[2], i1: r[3], n, x: new Float64Array(n), y: new Float64Array(n), z: new Float64Array(n), b: new Uint8Array(n) }; let a = 0, b = 0, c = 0; for (let k = 0; k < n; k++) { e.x[k] = (a += r[4][k * 3]) / 10; e.y[k] = (b += r[4][k * 3 + 1]) / 10; e.z[k] = (c += r[4][k * 3 + 2]) / 10; } for (const k of r[5]) e.b[k] = 1; return e; });
     this.eh = new Map(); this.ex.forEach((e, q) => { for (let k = 0; k < e.n - 1; k++) { const c = this.key(Math.floor(e.x[k] / 64), Math.floor(e.y[k] / 64)); let a = this.eh.get(c); if (!a) this.eh.set(c, a = []); a.push(q, k); } });
   }
@@ -217,6 +217,12 @@ class Geo {
     this.md = si >= 0 ? Math.sqrt(sd) : 1e6; this.mz = si >= 0 ? mix(this.z[si], this.z[si + 1], st) : 0; this.mj = si;
     return true;
   }
+  // how strongly the road is cut into the mountain here, 0 to 1: s = 1 right, 0 left; up = rock wall above the road, else the drop below it
+  cliff(i, s, up) {
+    const q = (s ? 1 : 0) + (up ? 2 : 0), C = (this.cc ||= [0, 1, 2, 3].map(() => new Float32Array(this.main).fill(-1)))[q], v = C[i]; if (v >= 0) return v; const R = (this.cr ||= [0, 1, 2, 3].map(() => new Float32Array(this.main).fill(-1)))[q], D = s ? 1 : -1;
+    const raw = j => { if (R[j] >= 0) return R[j]; if (this.f[j] & 7 || this.sp[j] || this.bz[j] || this.rt[j] === T_CITY || Math.abs(j - this.jat) < 40) return R[j] = 0; const o = this.at(j), d = this.farH(o.x + o.dy * D * 70, o.y - o.dx * D * 70) - o.z, k = sstep(16550, 16900, j) * (j < 30000 ? 1 : mix(1, .55, sstep(30000, 31000, j))) * (1 - sstep(45600, 46400, j)); return R[j] = k * (up ? sstep(6, 26, d) : sstep(6, 26, -d)); };
+    let a = 0; for (let k = -5; k <= 5; k++) { let m = 1; for (let t = -4; t <= 4; t++) m = Math.min(m, raw(Math.max(2, Math.min(this.main - 4, i + k + t)))); a += m; } return C[i] = a / 11;
+  }
   // full terrain height. sink lowers the ground under the road for coarse meshes
   height(x, y, sink = 0) {
     let h = this.dem(x, y);
@@ -230,6 +236,9 @@ class Geo {
     }
     this.water(x, y); const wd = this.wd, wl = this.wl; this.shore = wd;
     if (wd < 34 && wl > -900) { h = mix(h, wl + 1.2 + Math.max(0, wd) * .12, 1 - sstep(4, 34, wd)); if (wd < 3) h = Math.min(h, wl + 1.2 - Math.min(5, (3 - wd) * .45)); }
+    if (near && nd > 5 && nd < 62 && ns > 16500 && ns < 46500) { // rock walls and drops beside the mountain road
+      const i = Math.round(ns), s = nlat > 0 ? 1 : 0, e = nd - this.hw[i], u = this.cliff(i, s, 1), w = this.cliff(i, s, 0), t = (1 - sstep(34, 57, e)) * sstep(24, 58, this.md) * sstep(16, 40, wl > -900 ? wd : 99); if (t > 0 && u + w > 0) h += t * (u * sstep(5, 15, e) * (5 + 17 * noise(x / 46, y / 46) + 5 * noise(x / 13, y / 13)) - w * sstep(4, 17, e) * (3 + 9 * noise(x / 40 + 9, y / 40)));
+    }
     this.rd = nd; this.tun = 0; let me = 99;
     if (near && nd < 62) {
       const i = Math.round(ns), f = this.f[i], hw = this.hw[i], mw = f & 1;
@@ -298,10 +307,20 @@ function paint(o, x, y, h, sl, dry, shore, rd) {
 const CELLS = [128, 56, 24];
 // pieces of land with the narrow jeep track in them get a finer mesh
 function cells(g, ci, cj, lod) { if (lod || g.J0 === g.main) return CELLS[lod]; g.jc ||= (() => { const S = new Set(); for (let i = g.J0; i < g.n; i++) for (const a of [-20, 20]) for (const b of [-20, 20]) S.add(Math.floor((g.x[i] + a) / CH) + ',' + Math.floor((g.y[i] + b) / CH)); return S; })(); return g.jc.has(ci + ',' + cj) ? 180 : 128; }
+// the land is a net of triangles, so between two points it can rise over the road: every corner that would do so is pushed down
+function clearRoad(g, H, w, st, x0, y0, low) {
+  const X1 = x0 + (w - 2) * st, Y1 = y0 + (w - 2) * st, cut = new Map(), top = (x, y, z) => { const u = (x - x0) / st + 1, v = (y - y0) / st + 1, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i > w - 2 || j > w - 2) return; const a = u - i, b = v - j, A = j * w + i, E = A + w + 1, q = a > b ? A + 1 : A + w, h = a > b ? H[A] + a * (H[q] - H[A]) + b * (H[E] - H[q]) : H[A] + b * (H[q] - H[A]) + a * (H[E] - H[q]), d = h - z; if (d > 0) for (const k of [A, q, E]) if (!(cut.get(k) >= d)) cut.set(k, d); };
+  for (let i = 2; i < g.n - 3; i++) {
+    const X = g.x[i], Y = g.y[i]; if (X < x0 - 40 || X > X1 + 40 || Y < y0 - 40 || Y > Y1 + 40 || i >= g.main - 3 && i < g.J0 + 1 || (g.f[i] | g.f[i + 1]) & 4) continue;
+    const jp = i >= g.main, side = jp ? .5 : 1.5; for (let t = 0; t < 1; t += .25) { const o = g.at(i + t), a = o.hw + side, r = o.f & 1 ? OPP + a : a, z = o.z - (jp ? .04 : .1) - low, n = Math.ceil((a + r) / 1.2); for (let k = 0; k <= n; k++) { const l = -a + (a + r) * k / n; top(o.x + o.dy * l, o.y - o.dx * l, z); } }
+  }
+  for (const [k, d] of cut) H[k] -= d;
+}
 function buildChunk(g, ci, cj, lod, dens) {
   const n = cells(g, ci, cj, lod), st = CH / n, x0 = ci * CH, y0 = cj * CH, w = n + 3, H = new Float32Array(w * w), RD = new Float32Array(w * w), SH = new Float32Array(w * w), TU = new Uint8Array(w * w), sink = [0, 1.6, 4][lod];
   let anyT = 0, wet = 0;
   for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) { const k = j * w + i; H[k] = g.height(x0 + (i - 1) * st, y0 + (j - 1) * st, sink); RD[k] = g.rd; SH[k] = g.shore; if (g.tun) { TU[k] = 1; anyT = 1; } if (g.shore < 40) wet = 1; }
+  clearRoad(g, H, w, st, x0, y0, [0, .4, 1.2][lod]);
   const m = n + 1, V = m * m + 4 * m, pos = new Float32Array(V * 3), nr = new Int8Array(V * 4), col = new Uint8Array(V * 4), sp = new Uint8Array(V * 4), c = [0, 0, 0]; let p = 0;
   const put = (i, j, drop) => {
     const k = (j + 1) * w + i + 1, gx = (H[k + 1] - H[k - 1]) / (2 * st), gy = (H[k + w] - H[k - w]) / (2 * st), l = Math.hypot(gx, gy, 1), x = i * st, y = j * st;
@@ -373,7 +392,7 @@ function houses(g, B, x0, y0, lod, dens) {
     let lo = 1e9, hi = -1e9; for (const q of p) { const h = g.height(x0 + q[0], y0 + q[1]); lo = Math.min(lo, h); hi = Math.max(hi, h); }
     if (hi - lo > 9) continue;
     g.nearest(x0 + x, y0 + y, 128); const dr = g.nd, ni = Math.round(g.ns), km = g.ns / 100, town = (km > 95 && km < 136) || km > 541 || (km > 144 && km < 147) || (km > 207 && km < 211) || (km > 281 && km < 284), rx = g.x[ni] - x0 - x, ry = g.y[ni] - y0 - y;
-    const base = hi + .1, area = w * d * 4, F = fl || (b[6] === 1 && b[7] > 2 && !town ? 1 + (r > .6) : 0) || (town && area > 60 ? 1 + (r * 2.6 | 0) : area > 160 && r > .7 ? 2 : 1), hh = F * 3.2, top = base + hh, shop = k === 0 && (b[6] ? b[6] === 1 && (b[7] > 2 || town) : dr < 24 && area < 500 && (town || r2 > .45)), dry = g.dryAt(x0 + x, y0 + y), near = !lod && dr < (dens < .4 ? 60 : 150), fine = near && area < 900;
+    if (hi - lo > 5.5 && ni > 16500 && ni < 46400) continue; const base = hi + .1, area = w * d * 4, F = fl || (b[6] === 1 && b[7] > 2 && !town ? 1 + (r > .6) : 0) || (town && area > 60 ? 1 + (r * 2.6 | 0) : area > 160 && r > .7 ? 2 : 1), hh = F * 3.2, top = base + hh, shop = k === 0 && (b[6] ? b[6] === 1 && (b[7] > 2 || town) : dr < 24 && area < 500 && (town || r2 > .45)), dry = g.dryAt(x0 + x, y0 + y), near = !lod && dr < (dens < .4 ? 60 : 150), fine = near && area < 900;
     const old = !town && !shop && b[6] !== 1 && F < 3 && r2 > .5, tin = !town && dry < .4 && r2 > .45 && k === 0 && area < 260, br = .82 + r4 * .28;
     // front: the wall that looks at the road
     let fr = 0, bd = -1e9; for (let e = 0; e < 4; e++) { const A = p[e], G = p[(e + 1) % 4], L = Math.hypot(G[0] - A[0], G[1] - A[1]) || 1, m = ((G[1] - A[1]) * rx - (G[0] - A[0]) * ry) / L; if (m > bd) { bd = m; fr = e; } }

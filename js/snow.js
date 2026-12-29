@@ -14,6 +14,8 @@ const BODY = [
   `float k=smoothstep(-150.,150.,h), n=snN(w*.9); s=k*smoothstep(.5,.72,up+(n-.5)*.2); c=vec3(.82,.84,.87)*(.9+.12*n);`,
   `float k=smoothstep(-150.,150.,h), n=snN(vec2(vSn.x+vSn.z,vSn.y*2.4)*3.1+snw.z)*.5+snN(vec2(vSn.x-vSn.z,vSn.y*2.)*8.3)*.5; s=k*(.1+.85*smoothstep(.36,.62,n+.16*up)); c=vec3(.76,.79,.84);`];
 
+// where winter snow really comes down: the whole Shangla pass after Swat, the foot of Nanga Parbat, and the high road before Gilgit. [km from, full, full until, gone, snow line in metres]
+const ZONES = [[128, 150, 179, 192, 1200], [469, 474, 484, 489, 1130], [512, 518, 535, 540, 1290]];
 export class Snow {
   constructor(scene, W, G, q) {
     this.W = W; this.G = G; this.scene = scene; this.u = { value: new THREE.Vector4(1e5, 1, 0, 0) }; this.mode = 1; this.fall = 0; this.lie = 0; this.cut = 1.4; this.at = new THREE.Vector3(); this.wind = new THREE.Vector3(); this.men = []; this.hem = { c0: [], g0: [] };
@@ -56,9 +58,9 @@ export class Snow {
     p.needsUpdate = true; this.bg.computeVertexNormals(); this.bm.userData.x = O.x; this.bm.userData.y = O.y; this.bm.position.set(O.x - this.W.ox, 0, -(O.y - this.W.oy));
   }
   // the snow line in metres for a place on the route, and how much snow lies at a height there
-  line(i) { if (this.mode === 0) return 1e5; if (this.mode === 2) return -5000; const km = i / 100; return mix(6200, 1560, ss(122, 146, km) * (1 - ss(180, 200, km))); }
+  line(i) { if (this.mode === 0) return 1e5; if (this.mode === 2) return -5000; const km = i / 100; if (i >= this.G.main) return 2650; let v = 6200; for (const [a, b, c, d, z] of ZONES) if (km > a && km < d) v = Math.min(v, mix(6200, z, ss(a, b, km) * (1 - ss(c, d, km)))); return v; }
   lieAt(i, z) { return ss(-150, 150, z - this.line(i)); }
-  fallAt(i, z) { const km = i / 100; return this.mode === 2 ? 1 : this.mode ? ss(1430, 1800, z) * ss(140, 150, km) * (1 - ss(178, 184, km)) : 0; }
+  fallAt(i, z) { const km = i / 100; if (this.mode !== 1) return this.mode ? 1 : 0; if (i >= this.G.main) return ss(2560, 2900, z); for (const [a, b, c, d, l] of ZONES) if (km > a && km < d) return ss(l - 60, l + 200, z) * ss(a + (b - a) * .7, b, km) * (1 - ss(c, d - 1, km)); return 0; }
   setMode(m) { if (m === this.mode) return; this.mode = m; this.cache.clear(); this.b0 = null; }
   // two snowmen by the road near the top
   man(i, lat, seed) {
