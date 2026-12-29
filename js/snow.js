@@ -4,7 +4,7 @@ const mix = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { v = Math.min(1, Ma
 const hash = i => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); }, wave = v => { const i = Math.floor(v), t = v - i; return mix(hash(i), hash(i + 1), t * t * (3 - 2 * t)); };
 const GREY = ['#c3ccd7', '#ccd4dd', '#b9b0b6', '#1b2434'], BOX = [26, 74], PER = 4, BACK = 10, FWD = 46;
 // what the snow lies on
-export const LAND = 0, ROADS = 1, THINGS = 2, PLANTS = 3;
+export const LAND = 0, ROADS = 1, THINGS = 2, PLANTS = 3, ROCKS = 4;
 const HEAD = `uniform vec4 snw; varying vec3 vSn;
 float snH(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float snN(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(snH(i),snH(i+vec2(1.,0.)),f.x),mix(snH(i+vec2(0.,1.)),snH(i+vec2(1.,1.)),f.x),f.y); }`;
@@ -12,14 +12,15 @@ const BODY = [
   `float d=length(vViewPosition), n=mix(snN(w/6.)*.6+snN(w/1.3)*.4, snN(w/110.)*.6+snN(w/31.)*.4, smoothstep(120.,700.,d)); float k=smoothstep(-150.,150.,h+(n-.5)*150.); s=k*smoothstep(.42+.22*n,.6+.2*n,up); c=vec3(.82,.84,.87)*(.84+.2*snN(w/2.6)*(1.-smoothstep(60.,200.,d))+.06*n);`,
   `float x=(vMapUv.x-.5)*RW, lat=abs(x), n1=snN(w/4.), n2=snN(w*1.7), d=RW<12.?min(abs(lat-.95),abs(lat-2.6)):abs(abs(mod(x,3.65)-1.825)-.85); float k=smoothstep(-150.,150.,h)*snw.y, n3=snN(w*7.)*.6+snN(w*19.)*.4, tr=1.-smoothstep(.1,.72,d+(n1-.5)*.4+(n3-.5)*.42); s=k*clamp(mix(1.,.16+.75*smoothstep(.42,.72,n1*.5+n2*.3+n3*.2),tr)+(n3-.5)*.5*tr,0.,1.); c=mix(vec3(.8,.82,.85),vec3(.5,.5,.51),tr*.75)*(.8+.16*n2+.14*n3); diffuseColor.rgb*=1.-.3*k; rgh=mix(rgh,.72,k);`,
   `float k=smoothstep(-150.,150.,h), n=snN(w*.9); s=k*smoothstep(.5,.72,up+(n-.5)*.2); c=vec3(.82,.84,.87)*(.9+.12*n);`,
-  `float k=smoothstep(-150.,150.,h), n=snN(vec2(vSn.x+vSn.z,vSn.y*2.4)*3.1+snw.z)*.5+snN(vec2(vSn.x-vSn.z,vSn.y*2.)*8.3)*.5; s=k*(.1+.85*smoothstep(.36,.62,n+.16*up)); c=vec3(.76,.79,.84);`];
+  `float k=smoothstep(-150.,150.,h), n=snN(vec2(vSn.x+vSn.z,vSn.y*2.4)*3.1+snw.z)*.5+snN(vec2(vSn.x-vSn.z,vSn.y*2.)*8.3)*.5; s=k*(.1+.85*smoothstep(.36,.62,n+.16*up)); c=vec3(.76,.79,.84);`,
+  `float k=smoothstep(-150.,150.,h), n=snN(w*2.3+vSn.y*1.7)*.5+snN(w*7.+vSn.y*4.)*.5; s=k*smoothstep(-.05,.4,up+(n-.5)*.75)*.96; c=vec3(.82,.84,.87)*(.9+.12*n);`];
 
 // where winter snow really comes down: the whole Shangla pass after Swat, the foot of Nanga Parbat, and the high road before Gilgit. [km from, full, full until, gone, snow line in metres]
 const ZONES = [[128, 150, 179, 192, 1200], [463, 468, 476, 480, 1130], [512, 518, 535, 540, 1290]];
 export class Snow {
   constructor(scene, W, G, q) {
     this.W = W; this.G = G; this.scene = scene; this.u = { value: new THREE.Vector4(1e5, 1, 0, 0) }; this.mode = 1; this.fall = 0; this.lie = 0; this.cut = 1.4; this.at = new THREE.Vector3(); this.wind = new THREE.Vector3(); this.men = []; this.hem = { c0: [], g0: [] };
-    for (const m of [W.tMat, W.fMat]) this.on(m, LAND); W.rMat.forEach((m, i) => this.on(m, ROADS, [13.9, 11, 9.2, 9.6, 11, 9.2, 12.8, 10.2, 8.4, 6.4][i])); for (const m of [W.pMat, W.gMat, W.cMat, W.kMat, W.crMat, W.mudMat, W.yMat, W.yMat2, W.bMat]) this.on(m, THINGS); this.on(W.PL.mat, PLANTS);
+    for (const m of [W.tMat, W.fMat]) this.on(m, LAND); W.rMat.forEach((m, i) => this.on(m, ROADS, [13.9, 11, 9.2, 9.6, 11, 9.2, 12.8, 10.2, 8.4, 6.4][i])); for (const m of [W.pMat, W.gMat, W.cMat, W.crMat, W.mudMat, W.yMat, W.yMat2, W.bMat]) this.on(m, THINGS); this.on(W.PL.mat, PLANTS); this.on(W.kMat, ROCKS);
     this.flakes([4500, 12000, 18000][q]); this.bank(); this.base = { fog: new THREE.Color(), d: 0 }; this.grey = new THREE.Color(); this.tint = new THREE.Color();
   }
   // lay snow over a material: h is metres above the snow line, up how flat the surface lies

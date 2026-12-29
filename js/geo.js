@@ -365,8 +365,8 @@ function buildChunk(g, ci, cj, lod, dens) {
       if (rr < fo * .9 && sl < 1.4) ty = 'pine';
       else if (h < 1750 && dry < .7 && sl < .8) { const cl = noise(X / 45, Y / 45); if (sl < .5 && h > 420 && noise(X / 75 + 9, Y / 75) > .6 && rr < .4 * (1 - dry)) { ty = 'bloom'; s *= .85; } else if (rr < .1 * (1 - dry) + (cl > .66 ? .22 : 0) * (1 - dry)) ty = r3 > .7 ? 'poplar' : r3 > .4 || h > 1200 ? 'leaf' : 'acacia'; else if (!lod && rr > .8 && rr < .8 + .12 * (.3 + sl)) ty = 'bush'; }
       else if (dry >= .7 && sl < .35 && h < 1800 && noise(X / 160, Y / 160) > .62 && rr < .3) ty = r3 > .6 ? 'bloom' : r3 > .35 ? 'poplar' : r3 > .2 ? 'leaf' : 'acacia';
-      if (!ty && !lod) { if (rr > .94 - sl * .06 && (sl > .35 || dry > .6)) { ty = 'rock'; s = .3 + r2 * r2 * 2.6; } else if (dry > .4 && rr > .85 && rr < .88 && sl < .8) ty = 'bush'; }
-      if (ty) T[ty].push(x, h - (ty === 'rock' ? .2 * s : .3), -y, s, r2 * 6.28);
+      if (!ty && !lod) { if (rr > .94 - sl * .06 && (sl > .35 || dry > .6)) { const a = Math.floor(y / st + 1) * w + Math.floor(x / st + 1), v = [H[a], H[a + 1], H[a + w], H[a + w + 1]]; if (Math.max(...v) - Math.min(...v) < st * 1.05) { ty = 'rock'; s = .3 + r2 * r2 * 2.6; } } else if (dry > .4 && rr > .85 && rr < .88 && sl < .8) ty = 'bush'; }
+      if (ty) T[ty].push(x, h - (ty === 'rock' ? (.2 + Math.min(1.2, sl) * .75) * s + Math.min(1.2, sl) * .35 : .3), -y, s, r2 * 6.28);
     }
     if (!lod && dens > .3) { // real grass near the road: places sorted in 16 m squares, coloured like the ground there
       const S = dens > .6 ? 1.02 : 1.3, M = Math.floor(CH / S), B = Array.from({ length: 1600 }, () => []); let tot = 0; for (let j = 0; j < M; j++) { const v0 = Math.round((j + .5) * S / st + 1) * w; for (let i = 0; i < M; i++) {
