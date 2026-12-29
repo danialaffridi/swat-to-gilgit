@@ -68,7 +68,7 @@ export class Friends {
     for (const p of peers) {
       if (p.sameTab || p.kind !== 'viewer') continue; if (live.size >= MAX - 1) break; live.add(p.peer); let f = this.L.get(p.peer); if (!f) { f = { id: p.peer, tint: TINT[this.L.size % TINT.length], x: 0, y: 0, z: 0, h: 0, p: 0, r: 0, hn: 0 }; this.L.set(p.peer, f); f.fresh = 1; }
       if (f.src === p.presence) continue; f.src = p.presence; const q = p.presence || {}, had = f.name; f.name = clean(q.n); f.kind = this.g.ALL.includes(q.c) ? q.c : 'corolla'; f.col = num(q.k, 0, this.g.COLORS.length - 1) | 0; f.parts = String(q.o || '').slice(0, 90); f.on = q.m === 1; f.i = num(q.i, 0, 1e5);
-      const D = this.g.P; f.T = { x: num(q.x, -1e7, 1e7), y: num(q.y, -1e7, 1e7), z: num(q.z, -500, 9000), h: num(q.h, -1e4, 1e4), p: num(q.p, -1, 1), r: num(q.r, -1, 1), v: num(q.v, -30, 120), s: num(q.s, -.7, .7), at: performance.now() };
+      const D = this.g.P; f.T = { x: num(q.x, -1e7, 1e7), y: num(q.y, -1e7, 1e7), z: num(q.z, -500, 9000), h: num(q.h, -1e4, 1e4), p: num(q.p, -1, 1), r: num(q.r, -1, 1), v: num(q.v, -30, 120), s: num(q.s, -.7, .7), sl: num(q.l, -1.5, 1.5), at: performance.now() };
       const hk = q.b === 1; if (hk && !f.hk && f.g && Math.hypot(f.x - D.x, f.y - D.y) < 250) this.g.toot(f); f.hk = hk;
       const d = num(q.d, 0, 100); if (f.d > 1 && d < 1) this.drop(f); f.d = d; const H = Array.isArray(q.w) ? q.w : null; if (H && num(H[0], 0, 1e9) !== f.hn) { f.hn = num(H[0], 0, 1e9); if (f.g && d > 0) this.g.dent(f.g, num(H[1], -6, 6), num(H[2], 0, 3), num(H[3], -2, 2), num(H[4], .02, 1, .1)); }
       { const p = cleanPlate(typeof q.t === 'string' ? q.t.slice(0, 40) : ''); if (p !== f.plt) { f.plt = p; if (f.g) this.g.plate(f.g, p); } } if (f.fresh && q.n !== undefined && this.r) { f.fresh = 0; this.g.toast(f.name + ' is in the room'); } if (had !== f.name) this.dirty = 1;
@@ -79,7 +79,7 @@ export class Friends {
     if (!$('fr').hidden) this.show(); $('frb').textContent = $('dotn').textContent = this.L.size + 1; $('dotn').hidden = $('frh').hidden;
   }
   send() {
-    if (!this.r) return; const D = this.g.P, m = this.g.driving() ? 1 : 0, r = v => Math.round(v * 100) / 100, q = { n: this.name, t: this.g.cfg.pl || '', c: this.g.cfg.veh, k: this.g.cfg.col, o: this.g.parts(), m, i: Math.round(D.i), x: r(D.x), y: r(D.y), z: r(D.z), h: Math.round(D.h * 1000) / 1000, p: r(D.pitch), r: r(D.roll), v: r(D.v), s: r(D.st), b: this.g.honk() ? 1 : 0, d: Math.round(D.dmg), w: D.last || null }; { const y = (this.said || []).filter(m => performance.now() - m[2] < 15000).map(m => [m[0], m[1]]); if (y.length) q.y = y; } this.cops.say(q); const s = JSON.stringify(q);
+    if (!this.r) return; const D = this.g.P, m = this.g.driving() ? 1 : 0, r = v => Math.round(v * 100) / 100, q = { n: this.name, t: this.g.cfg.pl || '', c: this.g.cfg.veh, k: this.g.cfg.col, o: this.g.parts(), m, i: Math.round(D.i), x: r(D.x), y: r(D.y), z: r(D.z), h: Math.round(D.h * 1000) / 1000, p: r(D.pitch), r: r(D.roll), v: r(D.v), s: r(D.st), b: this.g.honk() ? 1 : 0, d: Math.round(D.dmg), w: D.last || null }; if (Math.abs(D.slip) > .08) q.l = r(D.slip); { const y = (this.said || []).filter(m => performance.now() - m[2] < 15000).map(m => [m[0], m[1]]); if (y.length) q.y = y; } this.cops.say(q); const s = JSON.stringify(q);
     if (s === this.sent) return; this.sent = s; this.r.presence(q).catch(() => { });
   }
   // draw the others, and bump into them
