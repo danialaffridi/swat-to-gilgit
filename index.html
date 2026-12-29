@@ -52,12 +52,18 @@
   <div class="pad r"><button id="hornb" class="sm">Horn</button><button data-k="b">Brake</button><button data-k="g" class="gas">Gas</button></div>
 </div>
 <div id="gar" hidden>
-  <header><button id="gx" class="btn alt">Done</button><h2 id="gn"></h2><button id="glb" class="btn alt">All 24</button></header>
+  <header><button id="gx" class="btn alt">Done</button><h2 id="gn"></h2><span></span></header>
   <button id="gpv" class="arr" aria-label="Previous vehicle"><svg viewBox="0 0 24 24"><path d="M15 5l-8 7 8 7"/></svg></button><button id="gnx" class="arr" aria-label="Next vehicle"><svg viewBox="0 0 24 24"><path d="M9 5l8 7-8 7"/></svg></button>
   <aside><div id="gpt" hidden><div class="gph"><button id="gpb" class="btn alt">Back</button><p id="gpl"></p><strong id="gpm"></strong></div><div id="gpc"></div><div id="gpo"></div><div id="gbuy" role="status" hidden><p><b id="gbn"></b><small id="gbt"></small></p><button id="gbno" class="btn alt">Cancel</button><button id="gbok" class="btn"></button></div></div><p id="ge"></p><div class="gfig"><canvas id="ghex" aria-hidden="true"></canvas><dl id="gbars"></dl></div><div class="gr"><div id="gcol"></div><label class="plb">Number plate<input class="plt" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="YOUR NAME"></label><button id="gmod" class="btn">Change parts</button><button id="ghear" class="btn alt">Engine</button><button id="ghorn" class="btn alt">Horn</button></div></aside>
-  <div id="gcars" hidden></div>
+  <nav id="gcars" aria-label="All cars by category"></nav>
 </div>
 <div id="toast" role="status"></div>
+<aside id="room" aria-label="Players in this room" hidden>
+  <button id="rmh" aria-expanded="true" aria-controls="rml"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20a6.500 6.500 0 0 1 13 0M16 4.500a3.500 3.500 0 0 1 0 6.300M18 14.500a6.500 6.500 0 0 1 3.500 5.500"/></svg><b id="rmn"></b><span id="rmc"></span></button>
+  <ul id="rml"></ul>
+  <div id="cht" role="log" aria-label="Messages"></div>
+  <form id="chf"><input id="chi" maxlength="80" autocomplete="off" enterkeyhint="send" aria-label="Message to everyone in the room" placeholder="Message everyone"><button class="btn" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button></form>
+</aside>
 <div id="fr" class="dlg" role="dialog" aria-labelledby="frt" hidden><div>
   <header><h2 id="frt">Play with friends</h2><button id="frx" class="btn alt">Close</button></header>
   <label>Your name<input id="frn" maxlength="14" autocomplete="off" placeholder="Driver"></label>
