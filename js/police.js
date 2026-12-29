@@ -19,7 +19,8 @@ export class Police {
     return p.i = -1;
   }
   side(o) { return -(o.f & 1 ? o.hw - .95 : o.hw + .5); } // where the police car stands
-  async car() { if (this.c || this.wait) return this.c; this.wait = 1; try { await load(CAR, true); } catch { this.wait = 0; return; } this.wait = 0; this.red = this.bar('#e01020'); this.blue = this.bar('#1040ff'); this.c = this.paint(); this.c2 = this.paint(); return this.c; }
+  async car() { if (this.c || this.wait) return this.c; this.wait = 1; try { await load(CAR, true); } catch { this.wait = 0; return; } this.wait = 0; this.bars(); this.c = this.paint(); this.c2 = this.paint(); return this.c; }
+  bars() { this.red ||= this.bar('#e01020'); this.blue ||= this.bar('#1040ff'); }
   bar(c) { return new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: .15, roughness: .25 }); }
   paint() {
     const g = buildCar(CAR, '#f3f5f6'), S = CARS[CAR], b = new Mold(); g.traverse(c => { c.userData.keep = true; }); g.updateMatrixWorld(true);
@@ -30,6 +31,16 @@ export class Police {
     for (const s of [-1, 1]) board(g, 2.1, .36, -.05, .66, s * (door + .012), s > 0 ? 0 : Math.PI, side, .12);
     g.add(b.mesh(M.matte)); const dot = new THREE.CanvasTexture(canvas(64, 64, x => { const r = x.createRadialGradient(32, 32, 1, 32, 32, 31); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.3, 'rgba(255,255,255,.35)'); r.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = r; x.fillRect(0, 0, 64, 64); })); g.glow = ['#ff2030', '#3060ff'].map((c, k) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: c, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); s.position.set(-.15, roof + .15, k ? .33 : -.33); s.visible = false; g.add(s); return s; }); g.visible = false; this.scene.add(g); return g;
   }
+  // any car as a police car, for chor police: a bar of lights on the roof and the word on the doors. It comes off again
+  badge(g) {
+    if (!g || g.cop) return; this.bars(); g.cop = 1; const S = g.S || CARS[CAR], b = new Mold(), C = new THREE.Group(), v = new THREE.Vector3(), I = new THREE.Matrix4(); g.updateMatrixWorld(true); I.copy(g.matrixWorld).invert(); let roof = 0, door = 0; const X = -S.L * .04;
+    g.body?.traverse(m => { const p = m.isMesh && m.geometry?.attributes.position; if (!p) return; for (let k = 0; k < p.count; k++) { v.fromBufferAttribute(p, k).applyMatrix4(m.matrixWorld).applyMatrix4(I); if (Math.abs(v.x - X) < .35 && Math.abs(v.z) < .45) roof = Math.max(roof, v.y); if (Math.abs(v.x) < .9 && v.y > .5 && v.y < 1) door = Math.max(door, Math.abs(v.z)); } }); if (!(roof > .6 && roof < 4.5)) roof = S.H || 1.5; if (!(door > .3 && door < 1.6)) door = (S.W || 1.8) / 2; const w = Math.min(1.16, door * 1.3);
+    b.box(.34, .06, w, '#23262a', X, roof + .04); b.box(.16, .13, .16, '#e9ecee', X, roof + .12); for (const [m, s] of [[this.red, -1], [this.blue, 1]]) { const q = new THREE.Mesh(new THREE.BoxGeometry(.27, .14, w * .4), m); q.position.set(X, roof + .13, s * w * .285); C.add(q); }
+    this.word ||= canvas(1024, 176, (x, W, H) => { x.fillStyle = '#12328f'; x.fillRect(0, 0, W, H); x.fillStyle = '#f0c419'; x.fillRect(0, H - 22, W, 22); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; fit(x, 'POLICE', W - 340, 120); x.fillText('POLICE', W / 2, H * .46); }); const y = Math.max(.62, roof * .47); for (const s of [-1, 1]) board(C, Math.min(2.1, S.L * .47), .36, 0, y, s * (door + .015), s > 0 ? 0 : Math.PI, this.word, .12); C.add(b.mesh(M.matte));
+    this.dot ||= new THREE.CanvasTexture(canvas(64, 64, x => { const r = x.createRadialGradient(32, 32, 1, 32, 32, 31); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.3, 'rgba(255,255,255,.35)'); r.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = r; x.fillRect(0, 0, 64, 64); })); C.glow = ['#ff2030', '#3060ff'].map((c, k) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.dot, color: c, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); s.position.set(X, roof + .16, (k ? 1 : -1) * w * .285); s.visible = false; C.add(s); return s; }); g.add(C); g.cop = C; (this.cops ||= new Set()).add(C);
+  }
+  strip(g) { const C = g?.cop; if (!C) return; g.cop = null; if (C === 1) return; this.cops.delete(C); g.remove(C); C.traverse(m => { if (m.isSprite) m.material.dispose(); else m.geometry?.dispose(); }); }
+  strobe(t) { if (!this.cops?.size) return; const k = Math.floor(t * 7) % 4, h = t * 14 % 2 < 1, r = k === 0 || k === 1 && h, b = k === 2 || k === 3 && h, n = this.W.night > .5; this.red.emissiveIntensity = r ? 5 : .15; this.blue.emissiveIntensity = b ? 5 : .15; for (const C of this.cops) [r, b].forEach((q, j) => { C.glow[j].visible = q; C.glow[j].scale.setScalar(n ? 4.6 : 2.4); }); }
   build(p) {
     const G = this.G, o = G.at(p.i), S = new THREE.Group(), D = new Mold(), at = (u, l) => { const q = G.at(p.i + u), x = q.x + q.dy * l, y = q.y - q.dx * l; return { x: x - o.x, y: Math.abs(l) < q.hw + 1.1 ? q.z : Math.max(q.z - .5, Math.min(q.z + .3, G.height(x, y))), z: -(y - o.y), a: Math.atan2(q.dy, q.dx) }; }, l = this.side(o);
     for (const [u, dl, e] of [[-.75, .1, 1], [.5, -.35, 0]]) { const w = at(u, l + dl); man(D, w.x, w.y, w.z, w.a + (e ? Math.PI : 2.2), { c: '#8fb2d0', vest: '#c9df1c', cap: '#16264d', pose: e ? 'aim' : 'talk', turn: 0 }); if (e) { const c = Math.cos(w.a), s = Math.sin(w.a); D.add(new THREE.BoxGeometry(.3, .12, .09), '#17191c', w.x - c * .42 + s * .12, w.y + 1.38, w.z + s * .42 + c * .12, w.a); D.add(new THREE.BoxGeometry(.08, .2, .06), '#17191c', w.x - c * .33 + s * .12, w.y + 1.25, w.z + s * .33 + c * .12, w.a); } }
@@ -44,10 +55,10 @@ export class Police {
   fine(over) { return over > 40 ? 5000 : over > 20 ? 2500 : 1000; }
   start(p, dir, why, sum, text) { const o = this.G.at(p.i); this.chase = { p, i: p.i, dir, v: 0, lat: this.side(o), why, sum, text, t: 0, still: 0, ph: 0, k: 0, turn: 0, lost: 0, back: 0 }; p.done = 1; }
   update(dt, run) {
-    const P = this.P, G = this.G, on = this.cfg.pol && run; this.t += dt; const jp = P.i >= G.main, v = Math.abs(P.v);
+    const P = this.P, G = this.G, on = this.cfg.pol && run && !this.off; this.t += dt; const jp = P.i >= G.main, v = Math.abs(P.v);
     if (run) { this.run += v * dt; if (this.run > 1000) { this.run -= 1000; this.money(1000); } } this.block(dt, run);
     for (const p of this.posts) { const d = jp ? 999 : Math.abs((p.i > 0 ? p.i : p.b) - P.i); if (this.cfg.pol && d < 125 && !p.o && p.i >= 0) { if (!p.i) { if (!G.secs.has(Math.floor(p.b / 5000)) || !G.secs.has(Math.floor((p.b + 420) / 5000)) || this.find(p) < 0) continue; } p.o = this.build(p); this.car(); } else if (p.o && (d > 165 || !this.cfg.pol)) { this.W.drop(p.o); p.o = null; if (this.chase?.p !== p) p.done = 0; } }
-    const c = this.chase; if (c && !this.cfg.pol) return this.end(2);
+    const c = this.chase; if (c && (!this.cfg.pol || this.off)) return this.end(2);
     if (!this.c) return; if (!c && this.stay) { if (Math.abs(this.stay.i - P.i) > 22) this.stay = null; else { this.put(this.stay.i, this.stay.lat, this.stay.dir); this.siren(0); this.hitCar(this.c); return; } }
     if (!c) { const p = this.posts.find(p => p.o); if (p && Math.abs(p.i - P.i) < 125) { this.put(p.i + .15, this.side(G.at(p.i)), 1); if (!this.n?.o) this.flash(0); this.hitCar(this.c); } else this.c.visible = false; this.siren(0); if (on && p) this.watch(p); return; }
     if (!run) { this.siren(0); return; } c.t += dt; if (jp) return this.away('You left the highway. ');
