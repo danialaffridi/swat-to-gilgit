@@ -56,11 +56,11 @@ export class Police {
   start(p, dir, why, sum, text) { const o = this.G.at(p.i); this.chase = { p, i: p.i, dir, v: 0, lat: this.side(o), why, sum, text, t: 0, still: 0, ph: 0, k: 0, turn: 0, lost: 0, back: 0 }; p.done = 1; }
   update(dt, run) {
     const P = this.P, G = this.G, on = this.cfg.pol && run && !this.off; this.t += dt; const jp = P.i >= G.main, v = Math.abs(P.v);
-    if (run) { this.run += v * dt; if (this.run > 1000) { this.run -= 1000; this.money(1000); } } this.block(dt, run);
+    if (run) { this.run += v * dt; if (this.run > 1000) { this.run -= 1000; this.money(5000); } } this.block(dt, run);
     for (const p of this.posts) { const d = jp ? 999 : Math.abs((p.i > 0 ? p.i : p.b) - P.i); if (this.cfg.pol && d < 125 && !p.o && p.i >= 0) { if (!p.i) { if (!G.secs.has(Math.floor(p.b / 5000)) || !G.secs.has(Math.floor((p.b + 420) / 5000)) || this.find(p) < 0) continue; } p.o = this.build(p); this.car(); } else if (p.o && (d > 165 || !this.cfg.pol)) { this.W.drop(p.o); p.o = null; if (this.chase?.p !== p) p.done = 0; } }
     const c = this.chase; if (c && (!this.cfg.pol || this.off)) return this.end(2);
-    if (!this.c) return; if (!c && this.stay) { if (Math.abs(this.stay.i - P.i) > 22) this.stay = null; else { this.put(this.stay.i, this.stay.lat, this.stay.dir); this.siren(0); this.hitCar(this.c); return; } }
-    if (!c) { const p = this.posts.find(p => p.o); if (p && Math.abs(p.i - P.i) < 125) { this.put(p.i + .15, this.side(G.at(p.i)), 1); if (!this.n?.o) this.flash(0); this.hitCar(this.c); } else this.c.visible = false; this.siren(0); if (on && p) this.watch(p); return; }
+    if (!this.c) return; if (!c && this.stay) { if (Math.abs(this.stay.i - P.i) > 22) this.stay = null; else { this.put(this.stay.i, this.stay.lat, this.stay.dir); this.flash(1); this.siren(0); this.hitCar(this.c); return; } }
+    if (!c) { const p = this.posts.find(p => p.o); if (p && Math.abs(p.i - P.i) < 125) { this.put(p.i + .15, this.side(G.at(p.i)), 1); this.flash(1); this.hitCar(this.c); } else this.c.visible = false; this.siren(0); if (on && p) this.watch(p); return; }
     if (!run) { this.siren(0); return; } c.t += dt; if (jp) return this.away('You left the highway. ');
     const go = c.ph === 1, o1 = G.at(P.i), pd = Math.cos(P.h - Math.atan2(o1.dy, o1.dx)) < 0 ? -1 : 1; c.turn = Math.max(0, c.turn - dt * 1.1);
     // you turned round: so do they, and the next roadblock comes on that side
@@ -121,6 +121,11 @@ export class Police {
   }
   // you can hit the parked police car, and that is never a good idea
   hitCar(g, x = this.px, y = this.py) { const P = this.P, a = g.rotation.y, dx = P.x - x, dy = P.y - y; if (dx * dx + dy * dy > 40) return; const c = Math.cos(a), s = Math.sin(a), u = dx * c + dy * s, w = -dx * s + dy * c, K = this.K(), A = (CARS[CAR].L + K.L) / 2 - .1, B = (1.8 + K.W) / 2 - .1; if (Math.abs(u) > A || Math.abs(w) > B) return; const v = Math.abs(P.v); if (A - Math.abs(u) < (B - Math.abs(w)) * 2) { const m = Math.sign(u) * (A - Math.abs(u)); P.x += c * m; P.y += s * m; P.v *= -.2; this.bang(v * .7, -dx, -dy, undefined, 'You hit a police car'); } else { const m = Math.sign(w) * (B - Math.abs(w)); P.x -= s * m; P.y += c * m; P.v *= .9; this.bang(v * .3, -dx, -dy, undefined, 'You hit a police car'); } }
+  // at night the lights of the nearest police car colour the road and the walls, slowly from red to blue so that it never flickers. It borrows the lamp of the yards, so it costs nothing
+  wash() {
+    const l = this.W.yLamp; if (!l) return; if (this.W.night < .5 || l.intensity > 0) { if (l.cop) { l.cop = 0; l.color.set('#ffd9a0'); } return; } const P = this.P, W = this.W, x = P.x - W.ox, z = -(P.y - W.oy); let b = 70, g = null; const see = (c, on) => { if (!c || !on) return; this.v ||= new THREE.Vector3(); c.getWorldPosition(this.v); const d = Math.hypot(this.v.x - x, this.v.z - z); if (d < b) { b = d; g = c; } };
+    see(this.c, this.c?.visible); see(this.c2, this.c2?.visible); for (const C of this.cops || []) see(C, 1); if (!g) return; const k = .5 + .5 * Math.sin(performance.now() * .0062), q = k * k * (3 - 2 * k); g.getWorldPosition(this.v); l.position.set(this.v.x, this.v.y + 2.6, this.v.z); l.color.setRGB(.25 + .75 * q, .06, .15 + .85 * (1 - q)); l.intensity = 24; l.cop = 1;
+  }
   flash(on) { const k = on ? Math.floor(this.t * 7) % 4 : 9, n = this.W.night > .5; const r = k === 0 || k === 1 && this.t * 14 % 2 < 1, b = k === 2 || k === 3 && this.t * 14 % 2 < 1; this.red.emissiveIntensity = r ? 5 : .15; this.blue.emissiveIntensity = b ? 5 : .15; for (const g of [this.c, this.c2]) [r, b].forEach((q, j) => { g.glow[j].visible = q; g.glow[j].scale.setScalar(n ? 4.6 : 2.4); }); }
   ticket() {
     const c = this.chase, P = this.P, left = this.cash - c.sum; this.siren(0); document.getElementById('pol').hidden = true; c.out = 1;

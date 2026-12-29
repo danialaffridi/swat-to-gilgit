@@ -8,12 +8,12 @@ const list = a => Array.isArray(a) ? [...new Set(a.filter(t => typeof t === 'str
 
 export class Cops {
   // fr: the room, g: what the game lends us
-  constructor(fr, g) { this.fr = fr; this.g = g; this.me = tag(); this.G = null; this.last = null; this.team = ''; this.see = null; this.t = 0; this.rn = 0; this.rm = []; $('cpjp').onclick = () => this.side('p'); $('cpjr').onclick = () => this.side('r'); $('cpn').onclick = () => this.next(1); addEventListener('keydown', e => { if (this.see && !e.repeat && document.activeElement === document.body) { if (/^(ArrowRight|KeyD)$/.test(e.code)) this.next(1); else if (/^(ArrowLeft|KeyA)$/.test(e.code)) this.next(-1); } }); this.done = new Set(); $('cpg').onclick = () => this.G ? this.quit() : this.start(); }
+  constructor(fr, g) { this.fr = fr; this.g = g; this.me = tag(); this.G = null; this.last = null; this.team = ''; this.wail = true; this.see = null; $('sirb').onclick = () => { this.toot(); $('sirb').blur(); }; addEventListener('keydown', e => { if (e.code === 'KeyV' && !e.repeat && this.mine === 'p' && document.activeElement === document.body) this.toot(); }); this.t = 0; this.rn = 0; this.rm = []; $('cpjp').onclick = () => this.side('p'); $('cpjr').onclick = () => this.side('r'); $('cpn').onclick = () => this.next(1); addEventListener('keydown', e => { if (this.see && !e.repeat && document.activeElement === document.body) { if (/^(ArrowRight|KeyD)$/.test(e.code)) this.next(1); else if (/^(ArrowLeft|KeyA)$/.test(e.code)) this.next(-1); } }); this.done = new Set(); $('cpg').onclick = () => this.G ? this.quit() : this.start(); }
   get all() { return [...this.fr.L.values()].filter(f => f.u); }
   // what goes out with my car: my own tag, what I am, and, from the one who started it, the game itself
-  say(q) { q.u = this.me; q.tm = this.team; q.rm = this.G && this.rm.length ? [this.G.id, ...this.rm] : 0; const G = this.G; if (G) { q.g = [G.id, this.st, this.by || '']; if (G.boss) q.j = [G.id, Math.ceil((G.end - performance.now()) / 1000), G.i, G.pol, G.run]; } else if (this.last) q.g = this.last; }
+  say(q) { q.u = this.me; q.tm = this.team; q.si = this.mine === 'p' && this.wail ? 1 : 0; q.rm = this.G && this.rm.length ? [this.G.id, ...this.rm] : 0; const G = this.G; if (G) { q.g = [G.id, this.st, this.by || '']; if (G.boss) q.j = [G.id, Math.ceil((G.end - performance.now()) / 1000), G.i, G.pol, G.run]; } else if (this.last) q.g = this.last; }
   hear(f, q) {
-    f.u = typeof q.u === 'string' && TAG.test(q.u) ? q.u : ''; f.tm = q.tm === 'p' || q.tm === 'r' ? q.tm : ''; const a = Array.isArray(q.g) && Number.isInteger(q.g[0]) && 'rpcx'.includes(q.g[1]) && String(q.g[1]).length === 1 ? { id: q.g[0], st: q.g[1], by: TAG.test(q.g[2]) ? q.g[2] : '' } : null, G = this.G;
+    f.u = typeof q.u === 'string' && TAG.test(q.u) ? q.u : ''; f.si = q.si !== 0; f.tm = q.tm === 'p' || q.tm === 'r' ? q.tm : ''; const a = Array.isArray(q.g) && Number.isInteger(q.g[0]) && 'rpcx'.includes(q.g[1]) && String(q.g[1]).length === 1 ? { id: q.g[0], st: q.g[1], by: TAG.test(q.g[2]) ? q.g[2] : '' } : null, G = this.G;
     if (a && G && a.id === G.id && a.st !== f.gs?.st && G.run.includes(f.u) && f.gs?.id === a.id) { if (a.st === 'c') this.told(f, a.by); else if (a.st === 'x') this.g.toast(f.name + ' left the chase'); } f.gs = a;
     if (G && Array.isArray(q.rm) && q.rm[0] === G.id) for (const r of q.rm.slice(1, 4)) if (Array.isArray(r) && r[0] > (f.rid === G.id ? f.rn : 0) && r[0] < 1e6) { f.rid = G.id; f.rn = r[0]; if (r[1] === this.me && this.role(f) === 'p') this.struck(f, clamp(+r[2] || 0, 0, 30)); }
     const j = q.j; if (Array.isArray(j) && Number.isInteger(j[0]) && j[0] > 0 && j[1] > 0 && j[1] <= LEN + HEAD && Number.isInteger(j[2])) this.join({ id: j[0], left: +j[1], i: clamp(j[2], 40, 54000), pol: list(j[3]), run: list(j[4]) }, f);
@@ -46,6 +46,8 @@ export class Cops {
   }
   // off the road into the river or down the mountain: nobody dies in this game, but it costs a chor
   fell() { if (this.mine === 'r' && this.live) this.g.harm(20); }
+  // the siren of my own police car, on or off
+  toot() { if (this.mine !== 'p') return; this.wail = !this.wail; $('sirb').setAttribute('aria-pressed', this.wail); this.g.toast(this.wail ? 'Siren on' : 'Siren off'); this.fr.sent = ''; }
   next(k) { const F = this.all.filter(f => this.role(f) === 'r' && f.on && f.T), P = F.length ? F : this.all.filter(f => this.role(f) === 'p' && f.on && f.T); if (!P.length) return; const i = P.indexOf(this.see); this.see = P[i < 0 ? 0 : (i + k + P.length) % P.length]; this.g.watch(this.see); this.hud = 0; }
 
   // who wants to be what: everybody chooses for himself, the rest is dealt out at the start
@@ -62,12 +64,12 @@ export class Cops {
     if (G && !(now - G.t0 < 4000 && j.id < G.id)) return; // two pressed start together: the lower number counts for both
     const mine = j.pol.includes(this.me) ? 'p' : j.run.includes(this.me) ? 'r' : ''; if (!mine || j.left < LEN - 30) { this.done.add(j.id); return void this.g.toast('The others are playing chor police. You can play in the next one.'); }
     if (G) { this.done.add(G.id); this.end0(); } this.G = { id: j.id, i: j.i, pol: j.pol, run: j.run, boss: !!j.boss, t0: now, end: now + j.left * 1000 }; this.st = mine; this.by = ''; this.by0 = ''; this.rn = 0; this.rm = []; this.weak = this.told0 = this.k = 0; this.got = 0; this.away = 0; this.bad = 0; this.was = '';
-    const L = mine === 'p' ? j.pol : j.run, k = L.indexOf(this.me); this.going = 1; const p = this.g.police(); p.off = true; p.s0 = p.siren; p.siren = () => { }; document.body.classList.add('chase');
+    const L = mine === 'p' ? j.pol : j.run, k = L.indexOf(this.me); this.going = 1; const p = this.g.police(); p.off = true; p.s0 = p.siren; p.siren = () => { }; document.body.classList.add('chase'); document.body.classList.toggle('cop', mine === 'p'); this.wail = true; $('sirb').setAttribute('aria-pressed', true);
     if (from) this.g.toast(from.name + ' started chor police'); this.g.go(Math.round(mine === 'p' ? j.i - k * 2 : j.i + 14 + k * 2)).finally(() => { this.going = 0; this.fr.sent = ''; }); this.fr.send(); this.fr.dirty = 1;
   }
   quit() { this.st = 'x'; this.finish(''); this.fr.show(true); }
   // put away the lights, the siren and the bar at the top
-  end0() { const p = this.g.police(); p.off = false; if (p.s0) { p.siren = p.s0; p.s0 = null; } p.siren(0); p.strip(this.g.car()); for (const f of this.fr.L.values()) p.strip(f.g); $('cps').hidden = $('cpd').hidden = true; this.dsig = ''; document.body.classList.remove('chase', 'arrest'); if (this.st === 'c' || this.see) { this.see = null; this.g.back(); } }
+  end0() { const p = this.g.police(); p.off = false; if (p.s0) { p.siren = p.s0; p.s0 = null; } p.siren(0); p.strip(this.g.car()); for (const f of this.fr.L.values()) p.strip(f.g); $('cps').hidden = $('cpd').hidden = true; this.dsig = ''; document.body.classList.remove('chase', 'arrest', 'cop'); if (this.st === 'c' || this.see) { this.see = null; this.g.back(); } }
   finish(win) {
     const G = this.G; if (!G) return; const was = this.mine, st = this.st, got = this.got; this.last = [G.id, st, this.by || '']; this.done.add(G.id); this.G = null; this.end0(); this.fr.sent = ''; this.fr.send(); this.fr.dirty = 1; if (!win) return;
     const free = [...(st === 'r' ? ['You'] : []), ...this.all.filter(f => G.run.includes(f.u) && f.gs?.id === G.id && f.gs.st === 'r').map(f => f.name)], me = win === 'r' ? was !== 'p' : was === 'p'; if (win === 'r' && st === 'r') this.g.police().money(FREE); this.g.ring(me ? [784, 988, 1319] : [494, 392]);
@@ -77,7 +79,8 @@ export class Cops {
   tick(dt) {
     const G = this.G; if (!G) return; const now = performance.now(), left = (G.end - now) / 1000, D = this.g.P, mine = this.mine, pol = this.g.police(), F = this.all.map(f => [f, this.role(f)]), on = this.g.driving();
     // lights and siren
-    this.t += dt; pol.strobe(this.t); if (mine === 'p') pol.badge(this.g.car()); let near = 1e9; for (const [f, r] of F) { if (f.g) r === 'p' ? pol.badge(f.g) : pol.strip(f.g); if (r === 'p' && f.on && f.T) near = Math.min(near, Math.hypot(f.T.x - D.x, f.T.y - D.y)); } pol.s0?.(!on || left > LEN ? 0 : mine === 'p' ? .3 : near < 700 ? 1 / (1 + (near / 45) ** 2) : 0);
+    this.t += dt; pol.strobe(this.t); if (mine === 'p') pol.badge(this.g.car()); let near = 1e9; for (const [f, r] of F) { if (f.g) r === 'p' ? pol.badge(f.g) : pol.strip(f.g); if (r === 'p' && f.on && f.T && f.si) near = Math.min(near, Math.hypot(f.T.x - D.x, f.T.y - D.y)); }
+    { const far = near < 900 ? 1 / (1 + (near / 75) ** 2) : 0, own = mine === 'p' && this.wail ? this.g.stroll() ? .3 : .55 : 0, d = (this.nr ?? near) - near; this.nr = near; const s = Math.abs(d) < 8 && dt > 0 ? clamp(d / dt / 340, -.12, .12) : 0; this.dop = (this.dop || 0) + (s - (this.dop || 0)) * Math.min(1, dt * 4); pol.s0?.(!on ? 0 : Math.max(own, far), own >= far ? 1 : 1 + this.dop); }
     if (this.going) return; if (!on && !this.g.waiting()) { this.away += dt; if (this.away > 3) return this.quit(); } else this.away = 0;
     const run = F.filter(q => q[1] === 'r').map(q => q[0]), cop = F.filter(q => q[1] === 'p').map(q => q[0]), age = LEN + HEAD - left, free = run.length + (mine === 'r' ? 1 : 0);
     this.bad = age > 8 && (!free || !cop.length && mine !== 'p') ? this.bad + dt : 0; if (this.bad > 1) return this.finish(free ? 'r' : 'p'); if (left < -.3) return this.finish(free ? 'r' : 'p');
