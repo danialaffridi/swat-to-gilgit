@@ -20,18 +20,9 @@ class Wall {
   mesh(mat) { const n = this.P.length / 3, g = new THREE.BufferGeometry(), A = THREE.BufferAttribute; g.setAttribute('position', new A(new Float32Array(this.P), 3)); g.setAttribute('uv', new A(new Float32Array(this.U), 2)); g.setAttribute('color', new A(new Uint8Array(this.C), 4, true)); g.setAttribute('normal', new A(new Int8Array(this.N), 4, true)); g.setAttribute('wq', new A(new Float32Array(this.Q), 2)); g.setAttribute('wk', new A(new Uint8Array(this.K), 4)); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m; }
 }
 
-// a man in shalwar kameez, standing or sitting; a = where he looks (0 = along the road)
-export function man(m, x, y, z, a, o = {}) {
-  const c = Math.cos(a), s = Math.sin(a), col = o.c || '#cfc6b0', sit = o.sit, h = sit ? y + sit - .52 : y, put = (g, k, u, v, w, rx = 0, rz = 0) => { g = g.toNonIndexed(); g.rotateX(rx); g.rotateZ(rz); m.add(g, k, x + u * c + w * s, h + v, z - u * s + w * c, a); }, skin = o.skin || '#a87a58';
-  for (const q of [-1, 1]) {
-    if (sit) { put(cyl(.095, .085, .44, 8), col, .24, .56, q * .11, 0, Math.PI / 2 - .1); put(cyl(.09, .06, .46, 8), col, .46, .33, q * .12, 0, .1); put(new THREE.BoxGeometry(.25, .08, .1), '#3a2a20', .52, .06, q * .12); }
-    else { put(cyl(.1, .065, .62, 8), col, 0, .36, q * .1); put(new THREE.BoxGeometry(.26, .08, .1), '#3a2a20', .05, .04, q * .1); }
-    if (o.work) { put(cyl(.055, .045, .34, 7), col, .1, 1.2, q * .23, q * .1, .7); put(cyl(.042, .035, .3, 7), skin, .31, 1.09, q * .2, 0, 1.45); } else { put(cyl(.055, .045, .33, 7), col, .02, 1.21, q * .24, -q * .16); put(cyl(.045, .035, .3, 7), sit ? skin : col, sit ? .16 : .06, sit ? .95 : .92, q * .26, 0, sit ? .9 : .25); }
-  }
-  put(cyl(.2, sit ? .23 : .27, sit ? .62 : .82, 12), col, 0, sit ? .86 : .92, 0); put(ball(.2, 12).scale(.8, .42, 1.18), col, 0, sit ? 1.17 : 1.33, 0); if (o.vest) put(cyl(.215, .235, .5, 12), o.vest, 0, 1.12, 0);
-  const t = sit ? 1.2 : 1.36; put(cyl(.055, .065, .14, 8), skin, 0, t + .04, 0); put(ball(.108, 12).scale(1, 1.18, .88), skin, .015, t + .2, 0); if (o.beard) put(ball(.085, 9).scale(.8, .9, .85), '#2a211c', .05, t + .125, 0); else put(new THREE.BoxGeometry(.02, .016, .08), '#241a16', .115, t + .165, 0); put(ball(.03, 6), skin, .118, t + .195, 0);
-  if (o.cap === 'pakol') { put(cyl(.125, .14, .07, 14), '#a08662', 0, t + .3, 0); put(cyl(.145, .15, .04, 14), '#8d7452', 0, t + .265, 0); } else if (o.cap) put(cyl(.1, .112, .09, 12), o.cap, 0, t + .3, 0); else put(ball(.112, 12).scale(1, .75, .94), '#1c1715', -.015, t + .25, 0);
-}
+// a man, standing or sitting; a = where he looks (0 = along the road). Only noted here: the real people are made in people.js when the piece is built.
+// o: c kameez, vest, cap ('pakol' or a colour), beard, work (hands busy), sit (height of the seat), pose, turn
+export function man(m, x, y, z, a, o = {}) { (m.men ||= []).push({ ...o, x, y, z, a }); }
 // rope bed with a bright cushion
 export function charpai(m, x, y, z, a, k) {
   const c = Math.cos(a), s = Math.sin(a), at = (g, col, u, v, w) => m.add(g, col, x + u * c + w * s, y + v, z - u * s + w * c, a), wood = '#5c3a22'; for (const u of [-.95, .95]) for (const w of [-.48, .48]) { at(cyl(.045, .035, .52, 8), wood, u, .26, w); at(ball(.055, 7), '#c2183a', u, .53, w); }

@@ -1,5 +1,6 @@
 // Procedural textures and vehicle models. Vehicles face +X, up is +Y, right is +Z.
 import * as THREE from 'three';
+import { crowd } from './people.js';
 
 export const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; };
 export const tex = (c, rep = true, srgb = true) => { const t = new THREE.CanvasTexture(c); if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
@@ -28,7 +29,7 @@ export class Mold {
   box(l, h, w, color, x, y, z = 0) { return this.add(new THREE.BoxGeometry(l, h, w), color, x, y, z); }
   // side outline extruded across the width
   side(pts, w, color, bevel = .06) { const s = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1]))); const g = new THREE.ExtrudeGeometry(s, { depth: w - 2 * bevel, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2 }); return this.add(g, color, 0, 0, -w / 2 + bevel); }
-  mesh(mat) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); const m = new THREE.Mesh(g, mat); m.castShadow = true; return m; }
+  mesh(mat) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); const m = new THREE.Mesh(g, mat); m.castShadow = true; if (this.men) crowd(m, this.men); return m; }
 }
 export const M = {
   paint: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .32, metalness: .25, envMapIntensity: .9 }),
@@ -132,7 +133,6 @@ export function plants() {
   return o;
 }
 export function sheepGeo() { const m = new Mold(), g = new THREE.IcosahedronGeometry(.42, 1); g.scale(1.35, .95, .9); m.add(g, '#ece6d8', 0, .68, 0); m.box(.3, .26, .22, '#3a332c', .66, .86); for (const x of [-.3, .3]) for (const z of [-.18, .18]) m.box(.08, .45, .08, '#3a332c', x, .22, z); return m.mesh(null).geometry; }
-export function person(shirt = '#cfc6b0') { const m = new Mold(); m.box(.26, .75, .4, shirt, 0, 1.05).box(.2, .7, .32, shirt, 0, .4).box(.3, .5, .46, '#6b4a34', 0, 1.2).box(.2, .24, .2, '#a8795a', 0, 1.58).add(new THREE.CylinderGeometry(.17, .19, .12, 10), '#e4dccb', 0, 1.74, 0); return m.mesh(M.matte); }
 
 /* ---- surface textures ---- */
 export function surfaces() {
