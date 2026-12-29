@@ -368,7 +368,15 @@ function buildChunk(g, ci, cj, lod, dens) {
       if (!ty && !lod) { if (rr > .94 - sl * .06 && (sl > .35 || dry > .6)) { ty = 'rock'; s = .3 + r2 * r2 * 2.6; } else if (dry > .4 && rr > .85 && rr < .88 && sl < .8) ty = 'bush'; }
       if (ty) T[ty].push(x, h - (ty === 'rock' ? .2 * s : .3), -y, s, r2 * 6.28);
     }
-    if (!lod) for (let j = 0; j < 160; j++) for (let i = 0; i < 160; i++) { // tufts along the road
+    if (!lod && dens > .3) { // real grass near the road: places sorted in 16 m squares, coloured like the ground there
+      const S = dens > .6 ? 1.02 : 1.3, M = Math.floor(CH / S), B = Array.from({ length: 1600 }, () => []); let tot = 0; for (let j = 0; j < M; j++) { const v0 = Math.round((j + .5) * S / st + 1) * w; for (let i = 0; i < M; i++) {
+        const k = v0 + Math.round((i + .5) * S / st + 1), rd = RD[k]; if (rd > 34 || SH[k] < 9 || TU[k]) continue; const r = hash(ci * 1511 + i, cj * 1523 + j), r2 = hash(i + 311, j * 3 + ci), x = (i + r2) * S, y = (j + hash(j + 97, i * 3 + cj)) * S; if (x > CH - 1 || y > CH - 1) continue;
+        const vi = Math.min(m - 1, Math.round(x / st)), vj = Math.min(m - 1, Math.round(y / st)), V = (vj * m + vi) * 4, gr = sp[V] / 255, X = x0 + x, Y = y0 + y, cl = noise(X / 5.3 + 7, Y / 5.3), c2 = noise(X / 27, Y / 27 + 3), sn = sp[V + 2] / 255; const pr = (gr * sstep(.18, .62, cl * .6 + c2 * .5) + .11 * sstep(.52, .75, cl)) * (1 - sn) * (1 - sstep(20, 34, rd) * .75) * (1 - sp[V + 3] / 255); if (r > pr) continue;
+        if (rd < 12) { g.height(X, Y, sink); if (g.rd < 1.1 || g.tun || r > pr * sstep(1.1, 3.2, g.rd)) continue; } const h = G(x, y), sl = Math.abs(H[k + 1] - H[k - 1]) + Math.abs(H[k + w] - H[k - w]); if (sl / (2 * st) > 1.15) continue; const mu = rd > 7 && gr > .4 && h < 1250 && mustard(X, Y), dry = 1 - gr, kd = mu && r2 < .8 ? 3 : dry > .55 || r2 > .9 ? 2 : r2 > .62 && cl > .5 ? 1 : 0, q = Math.floor(y / 16) * 40 + Math.floor(x / 16), z = .92 + hash(i, j + 5) * .22, f = [1, 1, 1]; if (kd === 2) { f[0] = 1.25; f[1] = 1.12; f[2] = .85; } if (mu) { f[0] = .55; f[1] = .72; f[2] = 1.1; }
+        B[q].push(x, h - .03, -y, .55 + r2 * .5 + cl * .35, Math.min(255, col[V] * z * f[0]), Math.min(255, col[V + 1] * z * f[1]), Math.min(255, col[V + 2] * f[2]), kd * 85); tot++; } }
+      if (tot) { const P = new Float32Array(tot * 4), C = new Uint8Array(tot * 4), at = new Uint32Array(1601); let n = 0; for (let q = 0; q < 1600; q++) { at[q] = n; const L = B[q]; for (let e = 0; e < L.length; e += 8, n++) for (let v = 0; v < 4; v++) { P[n * 4 + v] = L[e + v]; C[n * 4 + v] = L[e + 4 + v]; } } at[1600] = n; out.turf = { p: P, c: C, at }; }
+    }
+    else if (!lod) for (let j = 0; j < 160; j++) for (let i = 0; i < 160; i++) { // tufts along the road
       const k = Math.round(j * 4 / st + 1) * w + Math.round(i * 4 / st + 1); if (RD[k] < 1.5 || RD[k] > 42 || SH[k] < 10 || TU[k]) continue; const r = hash(ci * 1009 + i, cj * 1013 + j); if (r > dens * (1.15 - RD[k] / 50)) continue; const x = (i + hash(i, j + ci)) * 4, y = (j + hash(j, i + cj)) * 4; if (x > CH - 1 || y > CH - 1) continue; const dry = g.dryAt(x0 + x, y0 + y); if (hash(i + 77, j) < dry * 1.05 - .12) continue; (RD[k] > 5 && hash(i, j + 91) < .16 || RD[k] > 7 && dry < .5 && mustard(x0 + x, y0 + y) && G(x, y) < 1250 ? T.flower : T.grass).push(x, G(x, y) - .04, -y, .6 + r * .8, r * 40);
     }
     for (const k in T) if (T[k].length) out.trees[k] = new Float32Array(T[k]);
@@ -494,7 +502,7 @@ function geoWorker() {
     if (m.t === 'init') { g = await Geo.load(m.route, m.roads, m.fairy); postMessage({ t: 'ready' }); }
     if (m.t === 'hills') { await loadHills(m.j); postMessage({ t: 'hills' }); }
     if (m.t === 'sec') { await g.addSec(m.id, m.rows); postMessage({ t: 'sec', id: m.id }); }
-    if (m.t === 'chunk') { const c = buildChunk(g, m.ci, m.cj, m.lod, m.dens), tr = [c.pos.buffer, c.nr.buffer, c.col.buffer, c.sp.buffer]; for (const k in c.trees) tr.push(c.trees[k].buffer); postMessage({ t: 'chunk', id: m.id, c }, tr); }
+    if (m.t === 'chunk') { const c = buildChunk(g, m.ci, m.cj, m.lod, m.dens), tr = [c.pos.buffer, c.nr.buffer, c.col.buffer, c.sp.buffer]; for (const k in c.trees) tr.push(c.trees[k].buffer); if (c.turf) tr.push(c.turf.p.buffer, c.turf.c.buffer, c.turf.at.buffer); postMessage({ t: 'chunk', id: m.id, c }, tr); }
     if (m.t === 'far') { const c = buildFar(g, m.x, m.y); postMessage({ t: 'far', c }, [c.pos.buffer, c.nr.buffer, c.col.buffer, c.sp.buffer]); }
   }).catch(err => postMessage({ t: 'err', m: String(err && err.stack) })); };
 }

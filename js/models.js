@@ -93,7 +93,7 @@ export function vehicle(kind, color = '#d8dcdf') {
 
 /* ---- plants and rocks ---- */
 // Leaves are small textured cards with see-through edges. Atlas cells: 0 pine branch, 1 leaf cluster, 2 whole pine, 3 whole round tree, 4 poplar, 5 grass, 6 bark, 7 bush
-function atlas() {
+function atlas(rich) {
   const S = 256, c = canvas(S * 4, S * 2, x => {
     const cell = (i, f) => { x.save(); x.beginPath(); x.rect(i % 4 * S, (i >> 2) * S, S, S); x.clip(); x.translate(i % 4 * S, (i >> 2) * S); f(); x.restore(); }, g = (a, l) => `hsl(${a + rnd() * 16 - 8},${26 + rnd() * 16}%,${l + rnd() * 12 - 6}%)`;
     const leaf = (a, b, r, h, l) => { x.fillStyle = g(h, l); x.beginPath(); x.ellipse(a, b, r, r * .5, rnd() * 6.28, 0, 7); x.fill(); };
@@ -111,24 +111,42 @@ function atlas() {
   // photo-like trees come from data/tex/trees.webp (rendered from detailed models); grass and bushes are drawn above. Cells: 0,1 cedar, 2,3 broadleaf, 4 acacia, 5 grass, 7 bush
   const w = 2048, h = 1024, big = canvas(w, h, () => { }), X = big.getContext('2d', { willReadFrequently: true }), o = new Uint8Array(w * h * 4), avg = [[44, 56, 38], [150, 140, 50], [84, 94, 52], [84, 94, 52], [96, 104, 64], [120, 124, 68], [226, 172, 188], [92, 100, 56]];
   const t = new THREE.DataTexture(o, w, h, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4;
-  t.build = img => { X.clearRect(0, 0, w, h); for (const [from, to] of img ? [[1, 1], [5, 5], [7, 7]] : [[2, 0], [1, 1], [3, 2], [3, 3], [3, 4], [5, 5], [3, 6], [7, 7]]) X.drawImage(c, from % 4 * S, (from >> 2) * S, S, S, to % 4 * 512, (to >> 2) * 512, 512, 512); if (img) X.drawImage(img, 0, 0); const d = X.getImageData(0, 0, w, h).data; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = (j * w + i) * 4, q = ((h - 1 - j) * w + i) * 4, m = avg[(j >> 9) * 4 + (i >> 9)], a = d[k + 3]; for (let n = 0; n < 3; n++) o[q + n] = a > 40 ? d[k + n] : m[n]; o[q + 3] = a; } t.needsUpdate = true; };
+  t.build = img => { X.clearRect(0, 0, w, h); for (const [from, to] of img ? [[1, 1], [5, 5], [7, 7]] : [[2, 0], [1, 1], [3, 2], [3, 3], [3, 4], [5, 5], [3, 6], [7, 7]]) X.drawImage(c, from % 4 * S, (from >> 2) * S, S, S, to % 4 * 512, (to >> 2) * 512, 512, 512); if (img) { X.drawImage(img, 0, 0); blossom(X); if (rich) lobes(X); } const d = X.getImageData(0, 0, w, h).data; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = (j * w + i) * 4, q = ((h - 1 - j) * w + i) * 4, m = rich && img && j < 512 && i >> 9 === 1 ? j > 255 ? avg[0] : i > 767 ? [226, 196, 204] : avg[2] : avg[(j >> 9) * 4 + (i >> 9)], a = d[k + 3]; for (let n = 0; n < 3; n++) o[q + n] = a > 40 ? d[k + n] : m[n]; o[q + 3] = a; } t.needsUpdate = true; };
   t.build(); t.load = () => new Promise(r => { const i = new Image(); i.onload = () => { t.build(i); r(); }; i.onerror = r; i.src = 'data/tex/trees.webp'; }); return t;
 }
-export function plants() {
+// an apricot tree in flower, painted over the picture of the green tree: the shape and the shade of every leaf stay, the wood too
+function blossom(X) {
+  const I = X.getImageData(1024, 0, 512, 512), d = I.data; for (let j = 0; j < 512; j++) for (let i = 0; i < 512; i++) { const k = (j * 512 + i) * 4; if (d[k + 3] < 20) continue; const r = d[k], g = d[k + 1], b = d[k + 2], leaf = Math.min(1, Math.max(0, (g - r * 1.0) / 9)), L = Math.min(1, Math.max(0, ((r + g + b) / 3 - 26) / 76)), n = Math.sin(i * .19 + Math.sin(j * .13) * 2) * Math.sin(j * .17 + 1) * .1, q = Math.min(1, L * 1.1 + n + .12), F = [146 + 100 * q, 118 + 118 * q, 126 + 112 * q]; for (let c = 0; c < 3; c++) d[k + c] = d[k + c] * (1 - leaf) + F[c] * leaf; }
+  X.clearRect(1024, 512, 512, 512); X.putImageData(I, 1024, 512);
+}
+// single bunches of leaves and one pine bough, cut out of the tree pictures. They stand all around the crown of a near tree
+function lobes(X) {
+  X.clearRect(512, 0, 512, 512); const c = X.canvas, cut = (sx, sy, sw, sh, dx, dy, w, h, soft) => { const t = canvas(w, h, x => { x.drawImage(c, sx, sy, sw, sh, 0, 0, w, h); const I = x.getImageData(0, 0, w, h), d = I.data; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const u = (i / w - .5) * 2, v = (j / h - .5) * 2, a = Math.atan2(v, u), e = soft ? Math.hypot(u, v) + .16 * Math.sin(a * 5 + 1) + .1 * Math.sin(a * 11) + (Math.sin(i * .9) * Math.sin(j * .8)) * .1 : u < -.9 ? 0 : 0; if (e > .86) d[(j * w + i) * 4 + 3] = 0; } x.putImageData(I, 0, 0); }); X.drawImage(t, dx, dy); };
+  cut(1090, 40, 230, 230, 512, 0, 256, 256, 1); cut(1090, 552, 230, 230, 768, 0, 256, 256, 1); cut(262, 226, 246, 104, 512, 256, 512, 256, 0);
+}
+export function plants(rich = false) {
   const o = {}, V = THREE.Vector3; class Tree {
     constructor() { this.p = []; this.n = []; this.u = []; }
     // card: base centre, along (height) vector, across vector, atlas cell, normal origin
     card(b, up, ac, cell, c0) { const e = 6 / 256, u0 = (cell % 4 + e) / 4, u1 = (cell % 4 + 1 - e) / 4, v0 = (cell < 4 ? 1 : 0) / 2 + e / 2, v1 = v0 + .5 - e, q = [[-.5, 0, u0, v0], [.5, 0, u1, v0], [.5, 1, u1, v1], [-.5, 1, u0, v1]].map(([a, t, u, v]) => [new V().copy(b).addScaledVector(ac, a).addScaledVector(up, t), u, v]); for (const i of [0, 1, 2, 0, 2, 3]) { const [p, u, v] = q[i], n = new V().copy(p).sub(c0); n.normalize(); n.y += .35; n.normalize(); this.p.push(p.x, p.y, p.z); this.n.push(n.x, n.y, n.z); this.u.push(u, v); } }
+    // card from any part of the picture: uv = [left, bottom, right, top] in pixels of the 2048 x 1024 sheet, y down
+    piece(b, up, ac, [x0, y0, x1, y1], c0, ny = .35) { const u0 = x0 / 2048, u1 = x1 / 2048, v0 = 1 - y0 / 1024, v1 = 1 - y1 / 1024, q = [[-.5, 0, u0, v0], [.5, 0, u1, v0], [.5, 1, u1, v1], [-.5, 1, u0, v1]].map(([a, t, u, v]) => [new V().copy(b).addScaledVector(ac, a).addScaledVector(up, t), u, v]); for (const i of [0, 1, 2, 0, 2, 3]) { const [p, u, v] = q[i], n = new V().copy(p).sub(c0).normalize(); n.y += ny; n.normalize(); this.p.push(p.x, p.y, p.z); this.n.push(n.x, n.y, n.z); this.u.push(u, v); } }
+    // bunches of leaves on the outside of an egg-shaped crown
+    crown(n, y, rx, ry, s, uv) { const c0 = new V(0, y - ry * .3, 0); for (let i = 0; i < n; i++) { const t = (i + .5) / n, h = 1 - 1.75 * t, a = i * 2.39996, r = Math.sqrt(Math.max(0, 1 - h * h)), k = .72 + .22 * Math.sin(i * 7.3), p = new V(Math.cos(a) * r * rx * k, y + h * ry * k, Math.sin(a) * r * rx * k), out = new V(Math.cos(a) * r, h * .7, Math.sin(a) * r).normalize(), ac = new V(-out.z, .25 * Math.sin(i * 3.1), out.x).normalize(), up = new V().crossVectors(out, ac).normalize(), z = s * (.8 + .4 * Math.abs(Math.sin(i * 5.7))); up.multiplyScalar(up.y < 0 ? -z : z); ac.multiplyScalar(z); p.addScaledVector(up, -.5); this.piece(p, up, ac, uv, c0); } }
+    // boughs in rings around the trunk, each hanging a little
+    boughs(H, R, rows) { for (let k = 0; k < rows; k++) { const t = k / (rows - 1), y = H * (.17 + .74 * t), r = R * (1 - t * .86), n = k > rows - 3 ? 3 : 5; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + k * 1.3, d = new V(Math.cos(a), -.2 + t * .3, Math.sin(a)).normalize(), side = new V(-Math.sin(a), .35 * (i % 2 ? 1 : -1), Math.cos(a)).normalize(), c = new V(0, y - H * .05, 0), w = r * .62, b = new V(0, y, 0).addScaledVector(d, r * .5).addScaledVector(side, -w / 2); this.piece(b, side.multiplyScalar(w), d.multiplyScalar(r), [514, 510, 1022, 258], c, .6); } } }
     trunk(r0, r1, h) { const g = new THREE.CylinderGeometry(r1, r0, h, 6, 1, true).toNonIndexed(), a = g.attributes; for (let i = 0; i < a.position.count; i++) { this.p.push(a.position.getX(i), a.position.getY(i) + h / 2 - .4, a.position.getZ(i)); this.n.push(a.normal.getX(i), a.normal.getY(i), a.normal.getZ(i)); this.u.push((2.1 + a.uv.getX(i) * .8) / 4, .05 + a.uv.getY(i) * .4); } }
     geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); return g; }
   }
   const cross = (cell, w, h, n = 2) => { const t = new Tree(); for (let i = 0; i < n; i++) { const a = i / n * Math.PI; t.card(new V(0, -.2, 0), new V(0, h, 0), new V(Math.cos(a) * w, 0, Math.sin(a) * w), cell, new V(0, h * .35, 0)); } return t.geo(); };
   const tree = (w, h, cells, n) => { const t = new Tree(); for (let i = 0; i < n; i++) { const a = i / n * Math.PI; t.card(new V(0, -.15, 0), new V(0, h, 0), new V(Math.cos(a) * w, 0, Math.sin(a) * w), cells[i % cells.length], new V(0, h * .3, 0)); } return t.geo(); };
+  const full = (w, h, cells, more) => { const t = new Tree(); for (let i = 0; i < 2; i++) { const a = i / 2 * Math.PI + .3; const o = [-.02, 0, -.027, .01, 0, 0, -.027][cells[i % cells.length]] * w; t.card(new V(Math.cos(a) * o, -.15, Math.sin(a) * o), new V(0, h, 0), new V(Math.cos(a) * w, 0, Math.sin(a) * w), cells[i % cells.length], new V(0, h * .3, 0)); } more(t); return t.geo(); };
   o.pine = tree(7.4, 14, [0], 4); o.pine2 = tree(5.6, 10.6, [0], 2); o.leaf = tree(6.2, 8.2, [2, 3], 4); o.leaf2 = tree(6.2, 8.2, [2, 3], 2); o.poplar = tree(3.5, 12.5, [2, 3], 4); o.poplar2 = tree(3.5, 12.5, [2, 3], 2); o.acacia = tree(7.6, 5.4, [4], 3); o.acacia2 = tree(7.6, 5.4, [4], 2);
   o.bloom = tree(6.4, 5.8, [6], 4); o.bloom2 = tree(6.4, 5.8, [6], 2); o.flower = cross(1, .9, .6, 3); o.bush = cross(7, 2, 1.3, 3); o.grass = cross(5, .9, .62, 2);
+  if (rich) { const L = [514, 254, 766, 2], B = [770, 254, 1022, 2]; o.leaf = full(6.2, 8.2, [2, 3], t => t.crown(20, 5.35, 2.7, 2.5, 2.5, L)); o.poplar = full(3.5, 12.5, [2, 3], t => t.crown(20, 7.6, 1.25, 4.3, 2.1, L)); o.bloom = full(6.4, 5.8, [6], t => t.crown(20, 3.8, 2.7, 1.8, 2.2, B)); o.pine = full(7.4, 14, [0], t => t.boughs(14, 3.7, 8)); }
   const jig = (g, a) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = (Math.sin(p.getX(i) * 9.1 + p.getY(i) * 4.7) + Math.sin(p.getZ(i) * 17.3 + p.getY(i) * 11) * .6) * a; p.setXYZ(i, p.getX(i) * (1 + k), p.getY(i) * (1 + k * .4), p.getZ(i) * (1 + k)); } g.computeVertexNormals(); return g; };
   const m = new Mold(), rg = new THREE.IcosahedronGeometry(1, 2); rg.scale(1.1, .75, .9); m.add(jig(rg, .2), '#8b7d6d', 0, .35, 0); o.rock = m.mesh(null).geometry;
-  o.mat = new THREE.MeshLambertMaterial({ map: atlas(), alphaTest: .42, side: THREE.DoubleSide, alphaToCoverage: true });
+  o.mat = new THREE.MeshLambertMaterial({ map: atlas(rich), alphaTest: .42, side: THREE.DoubleSide, alphaToCoverage: true });
   o.mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;'); };
   return o;
 }
@@ -148,19 +166,19 @@ export function surfaces() {
   const cracks = (x, n) => { x.lineWidth = 2; for (let i = 0; i < n; i++) { x.strokeStyle = 'rgba(20,18,16,.5)'; x.beginPath(); let a = rnd() * W, b = rnd() * H * .8 + 60; x.moveTo(a, b); for (let k = 0; k < 7; k++) x.lineTo(a += (rnd() - .5) * 60, b += rnd() * 18); x.stroke(); } };
   // mended squares of newer tar and broken edges, like real repairs
   const patch = (x, n) => { x.save(); x.filter = 'blur(5px)'; for (let i = 0; i < n; i++) { const w = 60 + rnd() * 90, h = 110 + rnd() * 220, a = 70 + rnd() * (W - 180 - w), b = 40 + rnd() * (H - 90 - h); x.fillStyle = rnd() > .4 ? 'rgba(16,17,20,.16)' : 'rgba(150,148,142,.07)'; x.beginPath(); x.moveTo(a, b); for (let k = 1; k <= 6; k++) x.lineTo(a + w * k / 6, b + (rnd() - .5) * 14); for (let k = 1; k <= 8; k++) x.lineTo(a + w + (rnd() - .5) * 12, b + h * k / 8); for (let k = 5; k >= 0; k--) x.lineTo(a + w * k / 6, b + h + (rnd() - .5) * 14); x.closePath(); x.fill(); } x.restore(); };
-  o[0] = road(5.75, '#37393c', (x, X) => { wear(x, X, [-1.7, -.1, 1.95, 3.55]); });
-  o[1] = road(4.3, '#36383d', (x, X) => { wear(x, X, [-2.9, -1.3, 1.3, 2.9]); patch(x, 1); });
-  o[2] = road(3.4, '#383a3f', (x, X) => { wear(x, X, [-2.4, -1, 1, 2.4]); patch(x, 2); cracks(x, 5); });
-  o[3] = road(3.6, '#3b3d42', (x, X) => { wear(x, X, [-2.5, -1, 1, 2.5]); patch(x, 3); cracks(x, 10); });
-  o[4] = road(4.3, '#303236', (x, X) => { wear(x, X, [-2.9, -1.3, 1.3, 2.9]); });
-  o[7] = road(3.9, '#37393c', (x, X) => { wear(x, X, [-1, 1]); });
-  o[8] = road(3, '#3e4044', (x, X) => { wear(x, X, [-1.6, 1.6]); patch(x, 2); cracks(x, 6); });
+  o[0] = road(5.75, '#4f5051', (x, X) => { wear(x, X, [-1.7, -.1, 1.95, 3.55]); });
+  o[1] = road(4.3, '#4c4c4d', (x, X) => { wear(x, X, [-2.9, -1.3, 1.3, 2.9]); patch(x, 1); });
+  o[2] = road(3.4, '#535250', (x, X) => { wear(x, X, [-2.4, -1, 1, 2.4]); patch(x, 2); cracks(x, 5); });
+  o[3] = road(3.6, '#575550', (x, X) => { wear(x, X, [-2.5, -1, 1, 2.5]); patch(x, 3); cracks(x, 10); });
+  o[4] = road(4.3, '#434447', (x, X) => { wear(x, X, [-2.9, -1.3, 1.3, 2.9]); });
+  o[7] = road(3.9, '#4e4f50', (x, X) => { wear(x, X, [-1, 1]); });
+  o[8] = road(3, '#575551', (x, X) => { wear(x, X, [-1.6, 1.6]); patch(x, 2); cracks(x, 6); });
   o[5] = tex(canvas(W, H, x => { x.fillStyle = '#94846a'; x.fillRect(0, 0, W, H); for (let i = 0; i < 9000; i++) { x.fillStyle = ['rgba(176,162,136,.5)', 'rgba(118,104,84,.45)', 'rgba(190,178,154,.4)', 'rgba(96,84,68,.4)'][rnd() * 4 | 0]; const r = .8 + rnd() * rnd() * 4; x.beginPath(); x.ellipse(rnd() * W, rnd() * H, r, r * .8, rnd() * 3, 0, 7); x.fill(); } for (const m of [.3, .42, .6, .72]) { const g = x.createLinearGradient(W * (m - .05), 0, W * (m + .05), 0); g.addColorStop(0, 'rgba(70,58,42,0)'); g.addColorStop(.5, 'rgba(70,58,42,.4)'); g.addColorStop(1, 'rgba(70,58,42,0)'); x.fillStyle = g; x.fillRect(W * (m - .05), 0, W * .1, H); } for (let i = 0; i < 16; i++) { x.fillStyle = 'rgba(66,54,40,.45)'; x.beginPath(); x.ellipse(90 + rnd() * (W - 180), 70 + rnd() * (H - 140), 14 + rnd() * 34, 12 + rnd() * 34, 0, 0, 7); x.fill(); } }));
   // the jeep track: loose stones and dust, two deep wheel ruts, a rough ridge between them
   o[9] = tex(canvas(W, H, x => { x.fillStyle = '#8d7c63'; x.fillRect(0, 0, W, H); for (let i = 0; i < 12000; i++) { x.fillStyle = ['rgba(186,170,142,.5)', 'rgba(104,90,70,.5)', 'rgba(206,194,170,.4)', 'rgba(78,68,54,.45)'][rnd() * 4 | 0]; const r = .8 + rnd() * rnd() * 5; x.beginPath(); x.ellipse(rnd() * W, rnd() * H, r, r * .75, rnd() * 3, 0, 7); x.fill(); }
     for (const m of [.355, .645]) for (const [w, a] of [[.085, .3], [.05, .42]]) { x.fillStyle = `rgba(84,68,48,${a})`; x.beginPath(); const e = (y, s) => W * (m + s * w) + (Math.sin(y / H * 6.283 * 2 + m * 9) * 9 + Math.sin(y / H * 6.283 * 5 + s) * 5); x.moveTo(e(0, -1), 0); for (let y = 0; y <= H; y += 16) x.lineTo(e(y, -1), y); for (let y = H; y >= 0; y -= 16) x.lineTo(e(y, 1), y); x.fill(); }
     for (let i = 0; i < 420; i++) { const a = rnd() * W, b = rnd() * H, r = 2.5 + rnd() * rnd() * 11; x.fillStyle = 'rgba(50,42,32,.5)'; x.beginPath(); x.ellipse(a + r * .25, b + r * .35, r, r * .8, 0, 0, 7); x.fill(); x.fillStyle = ['#a99a80', '#988a74', '#b8ab93', '#857862'][i % 4]; x.beginPath(); x.ellipse(a, b, r, r * .72, rnd() * 3, 0, 7); x.fill(); } }));
-  o[6] = road(5.2, '#3a3b3d', (x, X) => { wear(x, X, [-3.4, -1.7, 1.7, 3.4]); patch(x, 2); cracks(x, 3); });
+  o[6] = road(5.2, '#525150', (x, X) => { wear(x, X, [-3.4, -1.7, 1.7, 3.4]); patch(x, 2); cracks(x, 3); });
   // building fronts: one bay x one floor
   const nz = (s, f) => tex(canvas(s, s, x => { const im = x.createImageData(s, s), d = im.data; for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) { const v = f(i, j, s), k = (j * s + i) * 4; d[k] = v[0]; d[k + 1] = v[1]; d[k + 2] = v[2]; d[k + 3] = 255; } x.putImageData(im, 0, 0); }), true, false);
   const R = new Float32Array(65536).map(rnd), vn = (x, y, p) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, r = (a, b) => R[((b % p + p) % p) * 256 + (a % p + p) % p], s = u * u * (3 - 2 * u), t = v * v * (3 - 2 * v); return (r(i, j) * (1 - s) + r(i + 1, j) * s) * (1 - t) + (r(i, j + 1) * (1 - s) + r(i + 1, j + 1) * s) * t; };
