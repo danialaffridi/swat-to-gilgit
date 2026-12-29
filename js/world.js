@@ -26,6 +26,8 @@ class Rails {
   wall(A, B, c, h, lean) { this.c.col.setRGB(...c); const o = [[A[0], A[1] + lean, A[2]], [B[0], B[1] - lean, B[2]]]; this.skin(this.c, o[0], o[1], NJ, 1, h, h, true); }
 }
 
+// painted lines for every kind of road, as on the real ones: white edges, yellow middle; the motorway has white lanes and a yellow line beside the median
+const LINES = { 0: { e: [[-2.75, .09, 0], [4.6, .09, 1]], d: .95, old: .15 }, 1: { e: [[-3.75, .075, 0], [3.75, .075, 0]], c: 1, old: .3 }, 2: { e: [[-3, .06, 0], [3, .06, 0]], c: 1, old: .5 }, 3: { e: [[-3.15, .06, 0], [3.15, .06, 0]], c: 1, old: .7 }, 4: { e: [[-3.75, .075, 0], [3.75, .075, 0]], c: 1, old: .1 }, 6: { e: [[-4.6, .07, 0], [4.6, .07, 0]], c: 1, old: .45 }, 7: { e: [[-3.2, .08, 0], [3.2, .08, 1]], old: .2 }, 8: { e: [[-2.55, .05, 0], [2.55, .05, 0]], old: .7 } };
 export class World {
   constructor(scene, geo, worker, opt) {
     this.scene = scene; this.geo = geo; this.w = worker; this.opt = opt; this.ox = 0; this.oy = 0; this.placed = new Set(); this.chunks = new Map(); this.roads = new Map(); this.pend = null; this.queue = []; this.secs = new Map(); this.id = 0;
@@ -60,7 +62,7 @@ vS=sp; vL=position; vN2=normal; vW2=(modelMatrix*vec4(position,1.)).xyz;${far ? 
       }; m.customProgramCacheKey = () => 'ter' + far + gr.fine; return m;
     };
     this.tMat = ter(false); this.fMat = ter(true); this.tMat.side = this.fMat.side = THREE.FrontSide;
-    const wide = [13.9, 11, 9.2, 9.6, 11, 9.2, 12.8, 10.2, 8.4, 6.4]; this.rMat = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => gr.strip(new THREE.MeshStandardMaterial({ map: S[i], roughness: i === 5 || i === 9 ? 1 : .86, metalness: 0, envMapIntensity: .55, side: THREE.DoubleSide, ...(i > 6 ? { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: 8 } : {}) }), i === 5 || i === 9 ? 0 : 5, wide[i], i === 5 || i === 9 ? .9 : .8));
+    const wide = [13.9, 11, 9.2, 9.6, 11, 9.2, 12.8, 10.2, 8.4, 6.4]; this.rMat = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => gr.strip(new THREE.MeshStandardMaterial({ map: S[i], roughness: i === 5 || i === 9 ? 1 : .96, metalness: 0, envMapIntensity: .4, side: THREE.DoubleSide, ...(i > 6 ? { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: 8 } : {}) }), i === 5 || i === 9 ? 0 : 5, wide[i], i === 5 || i === 9 ? .9 : .8, LINES[i]));
     this.pMat = new THREE.MeshLambertMaterial({ vertexColors: true }); this.gMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .35, roughness: .5, side: THREE.DoubleSide }); this.cMat = gr.solid(new THREE.MeshLambertMaterial({ vertexColors: true }), 7, 2.2, .75); this.kMat = gr.solid(new THREE.MeshLambertMaterial({ vertexColors: true }), 2, 2.2, .95);
     this.yMat = gr.solid(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), 7, 3.4, .8); this.yMat2 = gr.solid(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), 4, 2.6, .85);
     this.house = new Walls(this.opt.big || this.opt.fine ? 512 : 256); this.bMat = this.house.mat(noise);
@@ -211,12 +213,13 @@ this.house.night.value = T.n > .5 ? 1 : 0; this.house.sky.value.set(T.h);
     for (let s = i0; s <= i1 + .01; s += .5) { const o = g.at(s); o.s = s; o.x -= X; o.y -= Y; P.push(o); }
     // is there a ramp or side road joining at this distance from the centre line?
     const open = (o, l) => g.near2(o.x + X + o.dy * l, o.y + Y - o.dx * l, o.z) && g.ed < .9;
+    const bend = P.map(o => { const a = g.at(Math.max(0, o.s - 3)), b = g.at(Math.min(g.n - 1, o.s + 3)); return Math.min(1, Math.abs(a.dx * b.dy - a.dy * b.dx) / .16 * .5); });
     const strip = (a, b, type, off, flip) => { // one surface run
-      const n = b - a + 1, pos = new Float32Array(n * 12), uv = new Float32Array(n * 8), nn = new Float32Array(n * 12), id = [];
-      for (let k = 0; k < n; k++) { const o = P[a + k], w = o.hw + (jeep ? .35 : 1.2), ue = 1.2 / (2 * w), sk = jeep ? .5 : 1.6, sd = jeep ? -.5 : -.75, oL = off || !(o.f & 1) || off === 0 ? open(o, off - o.hw - 1.6) : false, oR = open(o, off + o.hw + 1.6), L = [oL ? [-o.hw, -.12, ue] : [-w - sk, sd, jeep ? -.09 : 0], oL ? [-o.hw, 0, ue] : [-w, 0, 0], oR ? [o.hw, 0, 1 - ue] : [w, 0, 1], oR ? [o.hw, -.12, 1 - ue] : [w + sk, sd, jeep ? 1.09 : 1]]; L.forEach(([l, h, u], j) => { const m = (k * 4 + j) * 3, e = l + off; pos[m] = o.x + o.dy * e; pos[m + 1] = o.z + h; pos[m + 2] = -(o.y - o.dx * e); nn[m + 1] = 1; uv[(k * 4 + j) * 2] = flip ? 1 - u : u; uv[(k * 4 + j) * 2 + 1] = o.s * 10 / 18; }); if (k) for (let j = 0; j < 3; j++) { const p = k * 4 + j; id.push(p - 4, p - 3, p + 1, p - 4, p + 1, p); } }
-      const h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.BufferAttribute(pos, 3)); h.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); h.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); h.setIndex(id); const m = new THREE.Mesh(h, this.rMat[type === T_JEEP ? 9 : type]); m.receiveShadow = true; G.add(m);
+      const n = b - a + 1, pos = new Float32Array(n * 12), uv = new Float32Array(n * 8), nn = new Float32Array(n * 12), bd = new Float32Array(n * 4), id = [];
+      for (let k = 0; k < n; k++) { bd.fill(bend[a + k], k * 4, k * 4 + 4); const o = P[a + k], w = o.hw + (jeep ? .35 : 1.2), ue = 1.2 / (2 * w), sk = jeep ? .5 : 1.6, sd = jeep ? -.5 : -.75, oL = off || !(o.f & 1) || off === 0 ? open(o, off - o.hw - 1.6) : false, oR = open(o, off + o.hw + 1.6), L = [oL ? [-o.hw, -.12, ue] : [-w - sk, sd, jeep ? -.09 : 0], oL ? [-o.hw, 0, ue] : [-w, 0, 0], oR ? [o.hw, 0, 1 - ue] : [w, 0, 1], oR ? [o.hw, -.12, 1 - ue] : [w + sk, sd, jeep ? 1.09 : 1]]; L.forEach(([l, h, u], j) => { const m = (k * 4 + j) * 3, e = l + off; pos[m] = o.x + o.dy * e; pos[m + 1] = o.z + h; pos[m + 2] = -(o.y - o.dx * e); nn[m + 1] = 1; uv[(k * 4 + j) * 2] = flip ? 1 - u : u; uv[(k * 4 + j) * 2 + 1] = o.s * 10 / 18; }); if (k) for (let j = 0; j < 3; j++) { const p = k * 4 + j; id.push(p - 4, p - 3, p + 1, p - 4, p + 1, p); } }
+      const h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.BufferAttribute(pos, 3)); h.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); h.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); h.setAttribute('bd', new THREE.BufferAttribute(bd, 1)); h.setIndex(id); const m = new THREE.Mesh(h, this.rMat[type === T_JEEP ? 9 : type]); m.receiveShadow = true; G.add(m);
     };
-    for (let a = 0; a < P.length - 1;) { let b = a + 1; if (jeep && P[a].f & F_BRIDGE) { a = b; continue; } while (b < P.length - 1 && P[b].t === P[a].t && !(jeep && P[b].f & F_BRIDGE)) b++; strip(a, b, P[a].t, 0); if (P[a].f & 1) strip(a, b, 0, OPP, true); a = b; }
+    for (let a = 0; a < P.length - 1;) { let b = a + 1; if (P[a].f & F_BRIDGE && (jeep || g.hang?.(P[a].i))) { a = b; continue; } while (b < P.length - 1 && P[b].t === P[a].t && !(P[b].f & F_BRIDGE && (jeep || g.hang?.(P[b].i)))) b++; strip(a, b, P[a].t, 0); if (P[a].f & 1) strip(a, b, 0, OPP, true); a = b; }
     const seg = (a, b, l, y, hy, hw, col) => { const x0 = a.x + a.dy * l, y0 = a.y - a.dx * l, x1 = b.x + b.dy * l, y1 = b.y - b.dx * l, L = Math.hypot(x1 - x0, y1 - y0) || .01; bx.add((x0 + x1) / 2, (a.z + b.z) / 2 + y, -(y0 + y1) / 2, L / 2 + .02, hy, hw, (x1 - x0) / L, -(y1 - y0) / L, col, (b.z - a.z) / L); };
     const post = (o, l, y, hy, hl, col) => bx.add(o.x + o.dy * l, o.z + y, -(o.y - o.dx * l), hl, hy, hl, o.dx, -o.dy, col);
     const rl = new Rails(), bars = [-1, 1].map(s => P.map(o => o.f & 7 ? 1 : g.bar(Math.round(o.s), s)));
@@ -229,6 +232,7 @@ this.house.night.value = T.n > .5 ? 1 : 0; this.house.sky.value.set(T.h);
         for (const s of [-1, 1]) { const e = s * (a.hw + .75); seg(a, b, e, .82, .05, .05, '#7a5c3e'); seg(a, b, e, .42, .04, .04, '#6b4f34'); post(a, e, .35, .62, .07, '#5a422b'); } if (whole) for (const e of [-1.3, 1.3]) { const gd = g.height(a.x + X + a.dy * e, a.y + Y - a.dx * e), h = a.z - gd; if (h > 2) post(a, e, -.5 - h / 2, h / 2, .16, '#4f3a27'); }
         continue;
       }
+      if (br && g.hang?.(a.i)) continue;
       if (br) {
         for (const [l, r] of mw ? [[L, a.hw + 1.1], [OPP - a.hw - 1.1, R]] : [[L, R]]) { seg(a, b, (l + r) / 2, -.75, .6, (r - l) / 2 + .3, '#a39c90'); for (const e of [l, r]) { seg(a, b, e, .95, .07, .07, '#d8d5cc'); seg(a, b, e, .5, .06, .05, '#d8d5cc'); post(a, e, .5, .5, .1, '#e6e2d6'); }
           if (a.i % 3 === 0 && whole) { const gd = g.height(a.x + X + a.dy * (l + r) / 2, a.y + Y - a.dx * (l + r) / 2), h = a.z - gd; if (h > 2) bx.add(a.x + a.dy * (l + r) / 2, a.z - 1.3 - (h + 3) / 2, -(a.y - a.dx * (l + r) / 2), .8, (h + 3) / 2, (r - l) / 2 * .6, a.dx, -a.dy, '#958e82'); } }

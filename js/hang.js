@@ -1,0 +1,82 @@
+// Old wooden hanging bridges where a flood took the concrete one: the deck sags and sways, every plank moves, and only one car may cross at a time.
+import * as THREE from 'three';
+import { Mold, M, canvas, Boxes } from './models.js';
+import { board, fit, man } from './stops.js';
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); };
+const SPANS = [[41621, 41634, 'Harban'], [46841, 46854, 'Raikot']], HALF = 2.35, SAG = 2.1, TOP = 8.2, WOOD = ['#8a6a48', '#7a5b3c', '#947556', '#6b4f35', '#9c8160', '#806548'], GUARD = 2.5;
+
+export class Hang {
+  constructor(W, G, d) { this.W = W; this.G = G; this.d = d; this.list = SPANS.map(([a, b, n]) => ({ a, b, n, L: (b - a) * 10, amp: .2, t: 0, own: null, o: null, k: 0, hole: 0, press: 0 })); G.hang = i => this.list.some(b => i >= b.a && i < b.b); this.now = null; }
+  at(i, m = 0) { return this.list.find(b => i > b.a - m && i < b.b + m); }
+  half() { return GUARD; }
+  // how far the deck hangs below the straight line, at step i
+  dz(i) { const b = this.at(i); return b ? this.shape(b, i) : 0; }
+  shape(b, i) { const u = (i - b.a) / (b.b - b.a), e = Math.sin(Math.PI * u), k = b.o ? 1 : 0; let z = -4 * SAG * u * (1 - u); if (k) { z += b.amp * e * (.3 * Math.sin(b.t * 3.1 - u * 11) + .2 * Math.sin(b.t * 4.7 + u * 17)); if (b.cx !== undefined) { const d = (i - b.cx) * 10; z -= b.press * Math.min(1, e * 3) * .3 * Math.exp(-d * d / 90); } } return z; }
+  sway(b, i) { return b.amp * Math.sin(Math.PI * (i - b.a) / (b.b - b.a)) * (.75 * Math.sin(b.t * 1.9) + .25 * Math.sin(b.t * 2.8 + i)); }
+  tilt(b, i) { return b.amp * Math.sin(Math.PI * (i - b.a) / (b.b - b.a)) * .11 * Math.sin(b.t * 1.9 + .8); }
+  // what the wheels stand on: nothing where planks have gone
+  deck(i, lat) { const b = this.at(i); if (!b) return null; return { z: this.shape(b, i), gone: b.hole && (this.d.P.air > .3 || (i - b.hole) * b.way > -.8 && (i - b.hole) * b.way < 3.2) }; }
+  // cars wait at the end while somebody is on the bridge
+  hold(t, me) {
+    const b = this.at(t.i, 6); if (!b) return false; const on = t.i > b.a - .3 && t.i < b.b + .3, d = t.dir > 0 ? b.a - t.i : t.i - b.b; if (on) { if (!b.own || b.own === t) b.own = t; return false; } if (d < .5 || d > 5) return false; if (b.hole) return true;
+    const p = this.d.P, pd = this.d.dir(); if (t !== p && p.i > b.a - (pd > 0 ? 3.5 : .3) && p.i < b.b + (pd > 0 ? .3 : 3.5) && Math.abs(p.i - t.i) > .1) return true; if (b.own && b.own !== t) return true; if (d < 1.6) b.own = t; return false;
+  }
+
+  sign(S, b, i, dir) {
+    const G = this.G, q = G.at(i), L = -dir * (q.hw + 1.7), x = q.x + q.dy * L - b.X, y = q.y - q.dx * L - b.Y, z = Math.max(q.z - .4, G.height(x + b.X, y + b.Y)), f = Math.atan2(q.dy, q.dx) + (dir > 0 ? 0 : Math.PI), D = new Mold(); for (const w of [-1, 1]) D.add(new THREE.CylinderGeometry(.055, .055, 3.6, 8), '#8d9396', x + Math.sin(f) * w + Math.cos(f) * .07, z + 1.7, -y + Math.cos(f) * w - Math.sin(f) * .07); S.add(D.mesh(M.matte));
+    board(S, 2.7, 1.8, x, z + 2.8, -y, f - Math.PI / 2, canvas(780, 520, (c, w, h) => { c.fillStyle = '#f2c21b'; c.fillRect(0, 0, w, h); c.strokeStyle = '#17120c'; c.lineWidth = 13; c.strokeRect(14, 14, w - 28, h - 28); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#17120c'; fit(c, 'HANGING BRIDGE', w - 80, 98); c.fillText('HANGING BRIDGE', w / 2, 98); fit(c, 'New bridge lost in the flood', w - 90, 54, 600); c.fillText('New bridge lost in the flood', w / 2, 190); c.fillStyle = '#fff'; c.beginPath(); c.arc(140, 370, 96, 0, 7); c.fill(); c.lineWidth = 23; c.strokeStyle = '#d01f2c'; c.stroke(); c.fillStyle = '#17120c'; fit(c, '20', 130, 104); c.fillText('20', 140, 376); fit(c, 'One car at a time', 440, 66, 700); c.fillText('One car at a time', 505, 330); fit(c, 'Go slow, planks move', 440, 56, 600); c.fillText('Go slow, planks move', 505, 418); }), .22);
+  }
+  build(b) {
+    const G = this.G, m = G.at((b.a + b.b) / 2), S = new THREE.Group(), D = new Mold(); b.X = m.x; b.Y = m.y; b.at = i => { const o = G.at(i); return { x: o.x - b.X, y: o.z, z: -(o.y - b.Y), dx: o.dx, dy: o.dy, a: Math.atan2(o.dy, o.dx) }; };
+    const put = (i, l, h, g, col) => { const o = b.at(i); D.add(g, col, o.x + o.dy * l, o.y + h, o.z + o.dx * l, o.a); }, stone = ['#9c9284', '#8b8275', '#a79d8e', '#7d7468', '#938a7d'];
+    for (const [e, s] of [[b.a, -1], [b.b, 1]]) {
+      const back = e + s * .16; put(e + s * .35, 0, -4.1, new THREE.BoxGeometry(6.6, 8, 9.4), '#857c70');
+      for (const q of [-1, 1]) { for (let r = 0; r < 20; r++) { const w = 2.1 - r * .038, h = .46; for (let k = 0; k < 2; k++) put(back, q * 3.95, -.8 + r * h, new THREE.BoxGeometry(w * (k ? .985 : 1.01), h * .94, w * (k ? 1.01 : .985)), stone[(r * 3 + k + (q > 0 ? 2 : 0)) % 5]); } put(back, q * 3.95, TOP + .55, new THREE.BoxGeometry(1.75, .3, 1.75), '#b8ae9e'); put(back, q * 3.95, TOP + .85, new THREE.CylinderGeometry(.35, .5, .4, 10), '#5a4632');
+        // the cables run on behind the tower into a block of stone in the ground
+        const g = b.at(e + s * 1.35), gy = G.height(b.X + g.x + g.dy * q * 4.6, b.Y - g.z - g.dx * q * 4.6); put(e + s * 1.35, q * 4.6, Math.min(0, gy - g.y) + .3, new THREE.BoxGeometry(2.4, 1.6, 1.7), '#8f8678'); (b.anc ||= []).push([e, s, q, Math.min(0, gy - g.y) + .9]); }
+      for (const h of [5.1, 6.5]) put(back, 0, h, new THREE.CylinderGeometry(.15, .17, 8.8, 9).rotateX(Math.PI / 2), '#5a4632'); { const o = b.at(back), n = 1024, pic = canvas(n, 168, (c, w, h) => { c.fillStyle = '#7b1420'; c.fillRect(0, 0, w, h); c.strokeStyle = '#f4b81c'; c.lineWidth = 9; c.strokeRect(9, 9, w - 18, h - 18); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; fit(c, 'ONE CAR AT A TIME', w - 90, 92); c.fillText('ONE CAR AT A TIME', w / 2, 88); }); put(back, 0, 5.8, new THREE.BoxGeometry(.09, 1.02, 6), '#4a331f'); for (const q of [-1, 1]) board(S, 5.9, .96, o.x + Math.cos(o.a) * q * .06, o.y + 5.8, o.z - Math.sin(o.a) * q * .06, o.a + q * Math.PI / 2, pic, .2); }
+      { const o = b.at(e + s * 1.1), l = s * (G.at(e).hw + 1.1), x = o.x + o.dy * l, z = o.z + o.dx * l; man(D, x, Math.max(o.y - .3, G.height(b.X + x, b.Y - z)), z, o.a + (s > 0 ? 0 : Math.PI) + .5, { c: '#8fa08c', vest: '#4a3526', cap: 'pakol', beard: 1 }); }
+      // the broken end of the old concrete bridge beside it
+      for (const [u, len, dr, t] of [[.2, 5.2, -.75, .02], [.62, 4.2, -1.3, .16]]) { const o = b.at(e - s * u), g = new THREE.BoxGeometry(len, .85, 6.4); g.rotateZ(-s * -t); D.add(g, '#a8a196', o.x + o.dy * 11, o.y + dr, o.z + o.dx * 11, o.a); for (let k = 0; k < 7; k++) { const r = new THREE.CylinderGeometry(.03, .03, 1.1 + rnd(k, 2), 5).rotateZ(Math.PI / 2); D.add(r, '#6b3a22', o.x + o.dy * (8.3 + k * .9) - o.dx * s * len * .62, o.y + dr - .3 + rnd(k, 5) * .4, o.z + o.dx * (8.3 + k * .9) + o.dy * s * len * .62, o.a + (rnd(k, 3) - .5) * .7); } }
+      this.sign(S, b, e + s * 8, -s);
+    }
+    for (const u of [3.6, 9.4]) { const o = G.at(b.a + u), x = o.x + o.dy * 11, y = o.y - o.dx * 11, gd = G.height(x, y), h = (o.z - gd) * (u < 5 ? .62 : .8); D.add(new THREE.BoxGeometry(1.7, h + 3, 4.6), '#a39c90', x - b.X, gd - 3 + (h + 3) / 2, -(y - b.Y), Math.atan2(o.dy, o.dx)); D.add(new THREE.BoxGeometry(1.6, .8, 2.6), '#958e82', x - b.X, gd + h + .2, -(y - b.Y) + 1, Math.atan2(o.dy, o.dx) + .2); }
+    { const q = D.mesh(M.matte); q.receiveShadow = true; S.add(q); }
+    const box = new THREE.BoxGeometry(1, 1, 1), cyl = new THREE.CylinderGeometry(.5, .5, 1, 7).rotateZ(Math.PI / 2), wood = this.wm ||= (() => { const c = canvas(128, 256, (x, w, h) => { x.fillStyle = '#d9d2c8'; x.fillRect(0, 0, w, h); for (let k = 0; k < 90; k++) { x.strokeStyle = `rgba(${60 + k % 3 * 20},${44 + k % 3 * 14},30,${.08 + rnd(k, 1) * .22})`; x.lineWidth = 1 + rnd(k, 2) * 2; const v = rnd(k, 3) * w; x.beginPath(); x.moveTo(v, 0); x.bezierCurveTo(v + rnd(k, 4) * 10 - 5, h * .3, v + rnd(k, 5) * 10 - 5, h * .7, v, h); x.stroke(); } }); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshStandardMaterial({ map: t, roughness: .92 }); })();
+    const inst = (g, mat, n, col, sh = true) => { const q = new THREE.InstancedMesh(g, mat, n); q.frustumCulled = false; q.castShadow = sh; q.receiveShadow = true; const c = new THREE.Color(); for (let k = 0; k < n; k++) q.setColorAt(k, c.set(typeof col === 'function' ? col(k) : col).multiplyScalar(.85 + rnd(k, 7) * .3)); S.add(q); return q; }, L = b.L;
+    b.np = Math.floor(L / .37); b.nt = Math.floor(L / 2) * 2; b.nb = Math.floor(L / 2.6); b.ns = Math.floor(L / 2.6); b.nh = Math.floor(L / 1.6) * 2; b.nf = Math.floor(L / 1.4); b.off = Array.from({ length: b.np }, () => 0); b.vel = b.off.map(() => 0); b.kick = b.off.map(() => 0);
+    b.pl = inst(box, wood, b.np, k => WOOD[rnd(k, 1) * 6 | 0]); b.tr = inst(box, wood, b.nt, k => WOOD[rnd(k, 4) * 6 | 0]); b.bm = inst(cyl, wood, b.nb, '#5f472f'); const steel = this.sm ||= new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .6, metalness: .55 }); b.ca = inst(cyl, steel, b.ns * 8 + 4, k => k < b.ns * 4 ? '#5d5a55' : '#7a6a52'); b.hg = inst(cyl, steel, b.nh, '#6a655c'); { const f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, 0, -1, 0], 3)); f.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); b.fl = inst(f, this.fm ||= new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide }), b.nf * 2, k => ['#d81b60', '#f4b81c', '#1f8f5a', '#1c6fc0', '#f4f1ea'][k % 5], false); }
+    b.o = this.W.place(S, m.x, m.y); this.pose(b); return b.o;
+  }
+  pose(b) {
+    const m = this.m ||= new THREE.Matrix4(), q = this.q ||= new THREE.Quaternion(), e = this.e ||= new THREE.Euler(0, 0, 0, 'YZX'), v = this.v ||= new THREE.Vector3(), sc = this.sc ||= new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0), n = 60, T = this.T ||= []; const G = this.G;
+    // sample the line of the deck once, then read between
+    for (let k = 0; k <= n; k++) { const i = b.a + (b.b - b.a) * k / n, o = G.at(i), t = T[k] ||= {}; const w = this.sway(b, i); t.x = o.x - b.X + o.dy * w; t.y = o.z + this.shape(b, i); t.z = -(o.y - b.Y - o.dx * w); t.dx = o.dx; t.dy = o.dy; t.r = this.tilt(b, i); } const P = (u, l, h, out) => { const f = clamp(u, 0, 1) * n, k = Math.min(n - 1, f | 0), t = f - k, A = T[k], B = T[k + 1], x = A.x + (B.x - A.x) * t, y = A.y + (B.y - A.y) * t, z = A.z + (B.z - A.z) * t, dx = A.dx + (B.dx - A.dx) * t, dy = A.dy + (B.dy - A.dy) * t; this.a = Math.atan2(dy, dx); this.r = A.r + (B.r - A.r) * t; this.g = Math.atan((B.y - A.y) / (b.L / n)); return out.set(x + dy * l, y + h + l * this.r * -1, z + dx * l); };
+    const set = (I, k, w, d, h, rz = 0, ry = 0) => { e.set(this.r + ry, this.a, this.g + rz); I.setMatrixAt(k, m.compose(v, q.setFromEuler(e), sc.set(w, d, h))); };
+    for (let k = 0; k < b.np; k++) { const u = (k + .5) / b.np, dn = b.off[k]; P(u, (rnd(k, 9) - .5) * .16, -.06 + dn, v); set(b.pl, k, .31, .065, HALF * 2 + rnd(k, 8) * .3, (rnd(k, 5) - .5) * .06 + b.kick[k] * (rnd(k, 6) - .3), dn < -.1 ? dn * .35 * (rnd(k, 2) - .5) : b.kick[k] * (rnd(k, 3) - .5)); }
+    for (let k = 0; k < b.nt; k++) { const j = k >> 1, u = (j + .5) / (b.nt / 2), p = Math.min(b.np - 1, u * b.np | 0), dn = b.off[p]; P(u, (k % 2 ? 1 : -1) * .84, -.005 + dn, v); set(b.tr, k, 1.96, .05, .62, dn < -.1 ? dn * .2 : (rnd(k, 2) - .5) * .012); }
+    for (let k = 0; k < b.nb; k++) { P((k + .5) / b.nb, 0, -.2, v); e.set(this.r, this.a + Math.PI / 2, 0); b.bm.setMatrixAt(k, m.compose(v, q.setFromEuler(e), sc.set(HALF * 2 + .9, .19, .19))); }
+    const A = this.A ||= new THREE.Vector3(), B = this.B ||= new THREE.Vector3(), bar = (I, k, r) => { v.copy(B).sub(A); const d = v.length(); q.setFromUnitVectors(X, v.multiplyScalar(1 / d)); v.copy(A).add(B).multiplyScalar(.5); I.setMatrixAt(k, m.compose(v, q, sc.set(d + .02, r * 2, r * 2))); }, hi = u => 1.35 + (TOP + .75 - 1.35 - 0) * (2 * u - 1) ** 2, wd = u => HALF + .28 + (3.95 - HALF - .28) * (2 * u - 1) ** 6; const ln = [[1, 0, .055], [-1, 0, .055], [1, 1.08, .024], [-1, 1.08, .024], [1, .56, .018], [-1, .56, .018], [.55, -.33, .035], [-.55, -.33, .035]];
+    ln.forEach(([s, h, r], j) => { for (let k = 0; k < b.ns; k++) for (const w of [0, 1]) { const u = (k + w) / b.ns, l = j < 2 ? s * wd(u) : s * (HALF + .28); P(u, l, j < 2 ? hi(u) : h, w ? B : A); if (w) bar(b.ca, (j < 2 ? j : j) * b.ns + k, r); } });
+    b.anc.forEach(([i, s, qd, y], k) => { P(s > 0 ? 1 : 0, qd * 3.95, TOP + .75, A); const o = b.at(i + s * 1.35); B.set(o.x + o.dy * qd * 4.6, o.y + y, o.z + o.dx * qd * 4.6); bar(b.ca, b.ns * 8 + k, .055); });
+    for (let k = 0; k < b.nh; k++) { const s = k % 2 ? 1 : -1, u = ((k >> 1) + .5) / (b.nh / 2); P(u, s * (HALF + .28), -.2, A); P(u, s * wd(u), hi(u), B); bar(b.hg, k, .016); }
+    for (let k = 0; k < b.nf * 2; k++) { const s = k % 2 ? 1 : -1, u = ((k >> 1) + .5) / b.nf; P(u, s * wd(u), hi(u) - .05, v); e.set(.35 * Math.sin(b.t * 5 + k * 1.3) + this.r, this.a, 0); b.fl.setMatrixAt(k, m.compose(v, q.setFromEuler(e), sc.set(.5, .52, 1))); }
+    for (const I of [b.pl, b.tr, b.bm, b.ca, b.hg, b.fl]) I.instanceMatrix.needsUpdate = true;
+  }
+  clear() { for (const b of this.list) { if (b.o) { this.W.drop(b.o); b.o = null; b.anc = null; } b.amp = .2; b.k = 0; b.hole = 0; b.own = null; b.press = 0; } this.now = null; }
+  update(dt, P, K, on, cars) {
+    let zone = null; for (const b of this.list) {
+      const d = P.i < b.a ? b.a - P.i : P.i > b.b ? P.i - b.b : 0, far = P.i >= this.G.main ? 1e9 : d; if (b.o && !b.o.parent) { b.o = null; b.anc = null; } if (far > 190 && b.o) { this.W.drop(b.o); b.o = null; b.anc = null; } if (far < 150 && !b.o && this.W.geo.secs.has(Math.floor(b.a / 5000))) this.build(b); if (!b.o || far > 60) continue;
+      const me = on && d === 0 && P.on !== 0, v = Math.abs(P.v), oth = cars.filter(t => t.i > b.a && t.i < b.b); if (b.own && b.own !== P && !(cars.includes(b.own) && b.own.i > b.a - 2 && b.own.i < b.b + 2)) b.own = null; if (me && (!b.own || !cars.includes(b.own))) b.own = P; else if (!me && b.own === P) b.own = null;
+      if (dt) { b.t += dt * (1 + b.amp * .3); const want = .16 + (me ? Math.min(1.5, (v / 5.6) ** 1.3 * .42) : 0) + oth.length * .3 + b.k * .7; b.amp += clamp(want - b.amp, -dt * .22, dt * .4); const w = clamp(K.kg / 1500, .6, 1.8); b.press += ((me ? w : 0) - b.press) * Math.min(1, dt * 3); if (d < 3) b.cx = P.i;
+        // each plank jumps as a wheel leaves it
+        for (const [i, s, lb] of [...(me ? [[P.i, v, K.wb]] : []), ...oth.map(t => [t.i, t.v, 2.6])]) if (s > .4) for (const w2 of [-.5, .5]) { const k = Math.floor((i + lb * w2 / 10 - b.a) / (b.b - b.a) * b.np); if (k >= 0 && k < b.np && b['w' + w2] !== k) { b['w' + w2] = k; b.kick[k] = Math.min(.2, .05 + s * .013) * (rnd(k, 4) > .5 ? 1 : -1); if (me) this.d.plank(Math.min(1, s / 8), rnd(k, 3)); } }
+        for (let k = 0; k < b.np; k++) { if (b.kick[k]) b.kick[k] = Math.abs(b.kick[k]) < .002 ? 0 : b.kick[k] * -Math.exp(-dt * 7); if (b.vel[k]) { b.vel[k] -= 9.8 * dt; b.off[k] += b.vel[k] * dt; if (b.off[k] < -60) b.vel[k] = 0; } }
+        const up = me ? Math.max(0, v * 3.6 - 24) / 40 * .55 + (oth.length ? .13 : 0) : 0; b.k = clamp(b.k + (up || -.1) * dt, 0, 1); if (me && Math.random() < dt * (.7 + b.amp * 1.6)) this.d.creak(.4 + b.amp * .4); if (up && b.k > .45 && !b.told) { b.told = 1; this.d.say(oth.length ? 'Two cars are too heavy! The bridge is breaking.' : 'Slow down! The planks are breaking.'); const k = clamp(Math.floor((P.i + 1.2 - b.a) / (b.b - b.a) * b.np), 0, b.np - 1); for (const q of [k, k + 5, k + 11]) if (b.off[q] === 0) { b.vel[q] = -.1; } this.d.snap(.6); } if (b.k < .2) b.told = 0;
+        if (b.k >= 1 && !b.hole) { b.hole = P.i; b.fell = 0; b.way = this.d.dir(); const c = (P.i - b.a) / (b.b - b.a) * b.np; for (let k = 0; k < b.np; k++) if ((k - c) * b.way > -22 && (k - c) * b.way < 88) b.vel[k] = -.4 - rnd(k, 1) * 2; b.amp = 1.6; this.d.snap(1); }
+        if (b.hole && on && b.fell !== null) { b.fell += dt; if (b.fell > 1.35) { b.fell = null; this.d.fall(); } } }
+      this.pose(b); if (d < 5) zone = b;
+    }
+    if (zone && this.now !== zone && on) this.d.say('Old hanging bridge. One car at a time, max 20 km/h.'); if (this.now && !zone && on && !this.now.hole && dt) this.d.say('You crossed the bridge. Shabash!'); this.now = zone; this.on = zone && P.i > zone.a && P.i < zone.b ? zone : null;
+  }
+}
