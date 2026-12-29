@@ -55,7 +55,7 @@ vS=sp; vL=position; vN2=normal; vW2=(modelMatrix*vec4(position,1.)).xyz;${far ? 
             ${gr.fine ? 'if(farK<1.&&rw>.02){ vec4 cv=carve(gNm,vec2(vW2.x,-vW2.z)+lAt,(1.-farK)*rw*.95,.2); gNm=cv.xyz; diffuseColor.rgb*=1.+cv.w*.5; }' : ''}
             { float lm=dot(diffuseColor.rgb,vec3(.3,.5,.2)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(lm)*vec3(1.05,1.,.93),rw*.42*(1.-smoothstep(.02,.12,diffuseColor.g-diffuseColor.r))); }
             ${gr.fine ? 'if(farK>0.){ vec4 cv=carve(nn,vec2(vW2.x,-vW2.z)+lAt,farK,1.); gNm=cv.xyz; diffuseColor.rgb*=1.+cv.w*.3; }' : ''}`} }`)
-          .replace('#include <fog_fragment>', '{ vec3 ex=exp(-vFogDepth*fogDensity*vec3(.82,1.05,1.4)); vec3 hz=mix(fogColor,fogColor*vec3(.78,.91,1.08),exp(-vFogDepth*fogDensity*.7)); gl_FragColor.rgb=gl_FragColor.rgb*ex+hz*(1.-ex); }')
+          .replace('#include <fog_fragment>', '{ float fo=smoothstep(.0012,.006,fogDensity); vec3 ex=exp(-vFogDepth*fogDensity*mix(vec3(.82,1.05,1.4),vec3(min(1.3,vFogDepth*fogDensity+.25)),fo)); vec3 hz=mix(fogColor,fogColor*vec3(.78,.91,1.08),exp(-vFogDepth*fogDensity*.7)*(1.-fo)); gl_FragColor.rgb=gl_FragColor.rgb*ex+hz*(1.-ex); }')
           .replace('#include <normal_fragment_begin>', `vec3 normal=normalize((viewMatrix*vec4(gNm,0.)).xyz); vec3 nonPerturbedNormal=normal;`);
       }; m.customProgramCacheKey = () => 'ter' + far + gr.fine; return m;
     };
