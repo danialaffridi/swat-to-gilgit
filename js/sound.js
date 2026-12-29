@@ -2,6 +2,7 @@
 // Traffic uses short loops, which also stand in if the long recordings cannot be used.
 // If a recording cannot be loaded, the same engine is built pulse by pulse instead (engineLoop).
 
+import { DONORS } from './parts.js';
 // at crank angles (degrees of 720) and exhaust bank of each firing
 const even = (n, bank = [0]) => Array.from({ length: n }, (_, i) => [720 / n * i, bank[i % bank.length]]);
 const I3 = even(3), I4 = even(4), I6 = even(6), V6 = even(6, [0, 1]), V8 = even(8, [0, 1, 0, 0, 1, 0, 1, 1]), ONE = [[0, 0]];
@@ -75,7 +76,7 @@ export const steps = id => { const e = ENGINES[id]; return [e.idle, e.idle + (e.
 // gearbox: engine speed from road speed, pedal and gear. In manual the driver picks the gear, and pull() says how well the engine pulls in it.
 const torque = x => x > 1 ? 0 : x < .12 ? .45 : Math.min(1, .5 + 1.35 * x - 1.05 * x * x + .12);
 export class Gearbox {
-  constructor(id, vmax, stage = 0) { this.id = id; this.e = fitted(id, stage).e; const n = this.n = this.e.box === 'cvt' ? 6 : this.e.gears, first = Math.max(id === 'rick' ? 4 : 8.5, vmax * (n > 6 ? .15 : .19)); this.top = Array.from({ length: n }, (_, i) => first * Math.pow(vmax * 1.03 / first, Math.pow(i / (n - 1), .86))); this.vmax = vmax; this.g = 1; this.rpm = this.e.idle; this.wait = 0; this.cut = 0; this.shifted = 0; this.manual = false; }
+  constructor(id, vmax, stage = 0, set = {}) { this.id = id; const e0 = fitted(id, stage).e; this.e = set.n ? { ...e0, gears: set.n, box: e0.box === 'cvt' ? 'auto' : e0.box } : e0; const n = this.n = this.e.box === 'cvt' ? 6 : this.e.gears, first = Math.min(vmax * .7, Math.max(id === 'rick' ? 4 : Math.min(8.5, vmax * .5), vmax * (n > 6 ? .15 : n < 4 ? .3 : .19)) * (set.f || 1)); this.top = Array.from({ length: n }, (_, i) => first * Math.pow(vmax * 1.03 / first, Math.pow(i / (n - 1), .86))); this.vmax = vmax; this.g = 1; this.rpm = this.e.idle; this.wait = 0; this.cut = 0; this.shifted = 0; this.manual = false; }
   // +1 / -1; false when the box refuses
   shift(d, v) { const g = this.g + d; if (g < 1 || g > this.n) return false; if (d < 0 && v > this.top[g - 1] * 1.03) return false; this.g = g; this.cut = (this.e.gears > 6 ? .08 : .16) * this.quick; this.shifted = 1; return true; }
   pull(v) { if (!this.manual) return 1; const f = g => torque(v / this.top[g - 1]) / this.top[g - 1]; let best = 0; for (let g = 1; g <= this.n; g++) best = Math.max(best, f(g)); const slow = Math.min(1, .16 + v / this.top[this.g - 1] * 2.6); return this.cut > 0 ? 0 : best ? f(this.g) / best * (this.g > 1 ? slow : 1) : 0; }
@@ -170,9 +171,9 @@ const REAL = {
 // A better engine sounds like a better engine. Per vehicle, the engine that goes in at stage 1, 2 and 3 ('' = its own engine, tuned harder)
 const SMALL = ['city', 'typer', 'supra4'], FOUR = ['civic', 'typer', 'supra4'], SWAP = { alto: SMALL, mehran: SMALL, bolan: SMALL, wagonr: SMALL, vitz: SMALL, cultus: FOUR, swift: FOUR, city: FOUR, corolla: FOUR, grande: FOUR, yaris: FOUR, camry: FOUR, haval: FOUR, sportage: FOUR, tucson: FOUR, civic: ['', 'typer', 'supra4'], typer: ['', 'r34', 'supra4'], prado: ['civic', 'lc300', 'mustang'], fortuner: ['', 'lc300', 'mustang'], revo: ['', 'lc300', 'mustang'], hiace: ['', 'lc300', 'rs6'], lc300: ['', 'rs6', 'mustang'] };
 const fits = new Map(); export function fitted(id, k = 0) { // the engine under the bonnet: its data, its recording and its name
-  const key = id + k; let q = fits.get(key); if (q) return q; const own = ENGINES[id], d = k ? SWAP[id]?.[k - 1] || id : id, D = ENGINES[d], R = REAL[d], self = d === id, up = self ? k : k * .4;
-  const e = self && !k ? own : { ...D, box: own.box, gears: own.gears, horn: own.horn, tune: own.tune, n: self ? own.n + ['', ', tuned', ', big cams', ', race engine'][k] : D.n, rough: D.rough + (self ? .05 * k : 0), pop: Math.min(1, (D.pop || 0) + (own.diesel && self ? 0 : .14 * k)) };
-  q = { key, e, d, name: e.n, r: [R[0], R[1] * [1, .97, .92, .87][self ? k : 0], R[2] + up * .9, R[3] * (k ? self ? 1 + .06 * k : (own.diesel ? 1.42 : d === 'city' ? 1.4 : 1.1) + .05 * k : 1), R[4].map((g, i) => Math.max(-9, Math.min(13, g + up * [1.6, 1.4, .3, .7, 1.1, 1.1][i])))] }; fits.set(key, q); return q;
+  const key = id + k; let q = fits.get(key); if (q) return q; const own = ENGINES[id], far = k > 3, d = far ? DONORS[k - 4] : k ? SWAP[id]?.[k - 1] || id : id, D = ENGINES[d], R = REAL[d], self = d === id, up = self ? far ? 0 : k : far ? .5 : k * .4;
+  const e = self && !k ? own : { ...D, box: own.box, gears: own.gears, horn: own.horn, tune: own.tune, n: self ? own.n + ['', ', tuned', ', big cams', ', race engine'][k] : D.n, rough: D.rough + (self && !far ? .05 * k : 0), pop: Math.min(1, (D.pop || 0) + (own.diesel && self || D.diesel ? 0 : far ? .15 : .14 * k)) };
+  q = { key, e, d, name: e.n, r: [R[0], R[1] * [1, .97, .92, .87][self && !far ? k : 0], R[2] + up * .9, R[3] * (k ? self ? 1 + .06 * (far ? 0 : k) : far ? 1.12 : (own.diesel ? 1.42 : d === 'city' ? 1.4 : 1.1) + .05 * k : 1), R[4].map((g, i) => Math.max(-9, Math.min(13, g + up * [1.6, 1.4, .3, .7, 1.1, 1.1][i])))] }; fits.set(key, q); return q;
 }
 const reels = new Map(); function reel(c, f) {
   let p = reels.get(f); if (p) return p; p = (async () => {
@@ -203,16 +204,17 @@ export class Engine {
     this.out = c.createGain(); this.out.gain.value = 0; this.pre = c.createGain(); const sh = c.createWaveShaper(); sh.curve = CURVE; sh.oversample = '2x'; this.post = c.createGain(); const cap = this.cap = c.createWaveShaper(); cap.curve = CAP; this.lp = eq('lowpass', 1200, 0, .5); this.pull = eq('peaking', 240, 0, .8);
     this.pre.gain.value = .25; this.post.gain.value = 2; const line = [eq('highpass', 34, 0), ...BAND.map((f, i) => eq(i < 5 ? 'peaking' : 'highshelf', f, tone[i], 1)), this.pre, sh, this.post, this.pull, this.lp, this.out, cap]; for (let i = 1; i < line.length; i++) line[i - 1].connect(line[i]);
     const dry = this.dry = c.createGain(), wet = this.wet = c.createGain(), air = c.createConvolver(); air.normalize = false; air.buffer = room(c); dry.gain.value = .74; wet.gain.value = .27; // a changed silencer: more of everything the factory one holds back
-    this.pg = c.createGain(); this.pd = c.createWaveShaper(); this.pl = eq('peaking', 170, 0, .9); this.ph1 = eq('highshelf', 1300, 0); cap.connect(this.pl).connect(this.ph1).connect(this.pd).connect(this.pg); this.pg.connect(dry).connect(out); this.pg.connect(air).connect(wet).connect(out); this.pipe(Engine.level || 0);
+    this.pg = c.createGain(); this.pd = c.createWaveShaper(); this.pl = eq('peaking', 170, 0, .9); this.ph1 = eq('highshelf', 1300, 0); cap.connect(this.pl).connect(this.ph1).connect(this.pd).connect(this.pg); this.pg.connect(dry).connect(out); this.pg.connect(air).connect(wet).connect(out); this.pipe(Engine.level, Engine.valve);
     Promise.all([player(c), reel(c, fam)]).then(([p, bank]) => { if (this.dead) return p.end(); this.p = p; p.tell({ bank, N: e.f.length, s: size, rough: .02 + e.rough * .3, f: this.f, now: 1 }); p.node.connect(line[0]); this.ok = 1; }).catch(() => { if (!this.dead) { this.spare = new Loops(c, out, fit.d); this.ok = 1; } });
   }
-  // 0 factory, 1 sports, 2 straight pipe
-  pipe(k) { if (!this.pg) return; this.open = [1, 1.35, 1.9][k]; this.pl.gain.value = [0, 4.5, 6][k]; this.ph1.gain.value = [-1.5, 3.5, 9][k]; this.pg.gain.value = [.92, .76, .74][k]; this.pd.curve = k ? Float32Array.from({ length: 1025 }, (_, i) => { const v = (i / 512 - 1) * [1, 1.25, 1.6][k]; return Math.tanh(v) * .92 / Math.tanh([1, 1.25, 1.6][k]); }) : null; }
+  // a silencer: [open, dB down low, dB up high, loudness, grit]. valve = shut until the pedal is well down
+  pipe(q, valve) { if (!this.pg) return; q ||= [1, 0, -1.5, .92, 1]; this.q = q; this.valve = valve; this.open = q[0]; this.pl.gain.value = q[1]; this.ph1.gain.value = q[2]; this.pg.gain.value = q[3]; const d = q[4]; this.pd.curve = d > 1 ? Float32Array.from({ length: 1025 }, (_, i) => { const v = (i / 512 - 1) * d; return Math.tanh(v) * .92 / Math.tanh(d); }) : null; }
   set(rpm, load, gain, dt = .03) {
     if (this.spare) { this.spare.set(rpm, load, gain, dt); this.boost = this.spare.boost; return; }
     const t = this.c.currentTime, e = this.e, r = Math.max(0, (rpm - e.idle) / (e.red - e.idle)); this.ph += dt; const wob = 1 + (1 - Math.min(1, r * 6)) * .012 * (Math.sin(this.ph * 7.3) + Math.sin(this.ph * 17.1) * .6);
     this.f = rpm / 120 * e.f.length * wob; this.p?.tell({ f: this.f });
     const k = 1 + this.drive * load * (.45 + .55 * r); this.pre.gain.setTargetAtTime(.25 * k, t, .03); this.post.gain.setTargetAtTime(2 / k ** .72, t, .03); this.pull.gain.setTargetAtTime(4 * load - 1.5, t, .05); this.lp.frequency.setTargetAtTime(Math.min(15000, (1250 + 1650 * r) * (1 + load * (3.5 + 5 * r)) * (this.open || 1)), t, .05);
+    if (this.valve) { const k = this.vk = (this.vk || 0) + ((load > .55 || r > .7 ? 1 : 0) - (this.vk || 0)) * Math.min(1, dt * 7), q = this.q; this.open = .8 + (q[0] - .8) * k; this.pl.gain.setTargetAtTime(q[1] * k, t, .04); this.ph1.gain.setTargetAtTime(-5 + (q[2] + 5) * k, t, .04); }
     this.boost += (load * Math.min(1, r * 1.7) - this.boost) * Math.min(1, dt * (load > .3 ? 1.6 : 6));
     this.out.gain.setTargetAtTime(this.ok ? gain * this.vol * (.5 + .36 * r + load * (.26 + .36 * r)) : 0, t, .05);
   }
