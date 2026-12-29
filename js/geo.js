@@ -37,7 +37,15 @@ const lut = (K, s) => { for (let i = 1; i < K.length; i++) if (s < K[i][0]) retu
 const DRY = [[0, .5], [60, .45], [82, .35], [120, .22], [150, .08], [212, .15], [250, .32], [285, .6], [330, .82], [400, 1], [470, 1], [500, .95], [546, .86]];
 
 // places to stop beside the road, on the left: [route index, kind (1 petrol pump, 2 chai dhaba), name, second name]
-const STOPS = [[792, 1, 'MARKHOR PETROLEUM', 'Rashakai Tuck Shop'], [3242, 1, 'KARAKORAM FUELS', 'Bakhshali Tuck Shop'], [5604, 1, 'INDUS PETROLEUM', 'Katlang Tuck Shop'], [8406, 1, 'KARAKORAM FUELS', 'Chakdara Tuck Shop'], [10448, 1, 'MARKHOR PETROLEUM', 'Barikot Tuck Shop'], [11084, 2, 'SWAT RIVER CHAI DHABA', 'River view'], [11910, 1, 'INDUS PETROLEUM', 'Mingora Tuck Shop'], [13890, 2, 'PEACH GARDEN DHABA', 'Swat valley view'], [14700, 1, 'KARAKORAM FUELS', 'Khwazakhela Tuck Shop'], [15486, 2, 'PINE TREE CHAI DHABA', 'Forest view'], [16508, 2, 'SHANGLA TOP CHAI DHABA', 'Mountain pass, 2,137 m'], [17854, 1, 'MARKHOR PETROLEUM', 'Alpuri Tuck Shop'], [18892, 2, 'PAHARI CHAI DHABA', 'Valley view'], [20628, 1, 'INDUS PETROLEUM', 'Besham Tuck Shop'], [22234, 2, 'ABASIN CHAI DHABA', 'Indus river view'], [24202, 1, 'KARAKORAM FUELS', 'Pattan Tuck Shop'], [25758, 2, 'KOHISTAN CHAI DHABA', 'Gorge view'], [28278, 1, 'MARKHOR PETROLEUM', 'Dasu Tuck Shop'], [30008, 2, 'SILK ROUTE CHAI DHABA', 'Gorge view'], [32740, 1, 'INDUS PETROLEUM', 'Sazin Tuck Shop'], [33682, 2, 'TRUCK STOP CHAI DHABA', 'Mountain view'], [35550, 1, 'KARAKORAM FUELS', 'Highway Tuck Shop'], [38704, 1, 'MARKHOR PETROLEUM', 'Highway Tuck Shop'], [41264, 1, 'INDUS PETROLEUM', 'Chilas Tuck Shop'], [43344, 1, 'KARAKORAM FUELS', 'Highway Tuck Shop'], [45804, 2, 'NANGA PARBAT CHAI DHABA', 'Nanga Parbat side'], [46808, 1, 'MARKHOR PETROLEUM', 'Raikot Tuck Shop'], [48488, 2, 'APRICOT CHAI DHABA', 'Mountain view'], [49374, 2, 'THREE RANGES CHAI DHABA', 'Himalaya, Karakoram, Hindukush'], [50454, 1, 'INDUS PETROLEUM', 'Jaglot Tuck Shop'], [51622, 1, 'KARAKORAM FUELS', 'Highway Tuck Shop'], [52892, 2, 'GILGIT GATE CHAI DHABA', 'Mountain view'], [53840, 1, 'MARKHOR PETROLEUM', 'Gilgit Tuck Shop']];
+const STOPS = [[1176, 1, 'MARKHOR PETROLEUM', 'Dobian Tuck Shop', 'Dobian Rest Area'], [3008, 1, 'KARAKORAM FUELS', 'Bakhshali Tuck Shop', 'Bakhshali Rest Area'], [5530, 1, 'INDUS PETROLEUM', 'Katlang Tuck Shop', 'Katlang Rest Area'], [7346, 1, 'MARKHOR PETROLEUM', 'Palai Tuck Shop', 'Palai Rest Area'], [8406, 1, 'KARAKORAM FUELS', 'Chakdara Tuck Shop'], [10448, 1, 'MARKHOR PETROLEUM', 'Barikot Tuck Shop'], [11084, 2, 'SWAT RIVER CHAI DHABA', 'River view'], [11910, 1, 'INDUS PETROLEUM', 'Mingora Tuck Shop'], [13890, 2, 'PEACH GARDEN DHABA', 'Swat valley view'], [14700, 1, 'KARAKORAM FUELS', 'Khwazakhela Tuck Shop'], [15486, 2, 'PINE TREE CHAI DHABA', 'Forest view'], [16508, 2, 'SHANGLA TOP CHAI DHABA', 'Mountain pass, 2,137 m'], [17854, 1, 'MARKHOR PETROLEUM', 'Alpuri Tuck Shop'], [18892, 2, 'PAHARI CHAI DHABA', 'Valley view'], [20628, 1, 'INDUS PETROLEUM', 'Besham Tuck Shop'], [22234, 2, 'ABASIN CHAI DHABA', 'Indus river view'], [24202, 1, 'KARAKORAM FUELS', 'Pattan Tuck Shop'], [25758, 2, 'KOHISTAN CHAI DHABA', 'Gorge view'], [28278, 1, 'MARKHOR PETROLEUM', 'Dasu Tuck Shop'], [30008, 2, 'SILK ROUTE CHAI DHABA', 'Gorge view'], [32740, 1, 'INDUS PETROLEUM', 'Sazin Tuck Shop'], [33682, 2, 'TRUCK STOP CHAI DHABA', 'Mountain view'], [35550, 1, 'KARAKORAM FUELS', 'Highway Tuck Shop'], [38704, 1, 'MARKHOR PETROLEUM', 'Highway Tuck Shop'], [41264, 1, 'INDUS PETROLEUM', 'Chilas Tuck Shop'], [43344, 1, 'KARAKORAM FUELS', 'Highway Tuck Shop'], [45804, 2, 'NANGA PARBAT CHAI DHABA', 'Nanga Parbat side'], [46808, 1, 'MARKHOR PETROLEUM', 'Raikot Tuck Shop'], [48488, 2, 'APRICOT CHAI DHABA', 'Mountain view'], [49374, 2, 'THREE RANGES CHAI DHABA', 'Himalaya, Karakoram, Hindukush'], [50454, 1, 'INDUS PETROLEUM', 'Jaglot Tuck Shop'], [51622, 1, 'KARAKORAM FUELS', 'Highway Tuck Shop'], [52892, 2, 'GILGIT GATE CHAI DHABA', 'Mountain view'], [53840, 1, 'MARKHOR PETROLEUM', 'Gilgit Tuck Shop']];
+
+// ribs down a slope: stripes along (ax, ay) inside soft round cells that melt into each other. Gives height -1..1 and its slope per cell
+const GU = [0, 0, 0];
+function gully(x, y, ax, ay) {
+  const ix = Math.floor(x), iy = Math.floor(y); let v = 0, u = 0, w = 0, t = 0;
+  for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const qx = x - ix - i - .2 - .6 * hash(ix + i, iy + j), qy = y - iy - j - .2 - .6 * hash(iy + j + 57, ix + i); let k = 1 - (qx * qx + qy * qy) * .55; if (k <= 0) continue; k *= k * k; const m = (qx * ax + qy * ay) * 6.283, s = -Math.sin(m) * k; v += Math.cos(m) * k; u += s * ax; w += s * ay; t += k; }
+  t = t || 1; GU[0] = v / t; GU[1] = u / t; GU[2] = w / t; return GU;
+}
 
 class Geo {
   // fairy = the jeep track to Fairy Meadows. It is kept behind the main road in the same lists, from index J0 on
@@ -77,7 +85,7 @@ class Geo {
     for (let i = 0; i < n; i++) { let a = 0, c = 0; for (let k = -4; k <= 4; k++) { const j = i + k; if (j >= 0 && j < this.main) { a += w[j]; c++; } } this.hw[i] = a / c; }
     for (let i = this.main; i < n; i++) { const k = i - this.J0; this.hw[i] = 1.95 + 4.6 * (1 - sstep(3, 11, k)) + 3.6 * sstep(-26, -18, i - n) + .5 * noise(k / 7, 3) + (hash(Math.floor(k / 22), 41) < .5 ? 1.3 * sstep(2.5, 0, Math.abs(k % 22 - 11)) : 0); } // a wide mouth at the highway, passing places, a yard at the top
     // half length, depth, and what is solid there: [from, to along the road, from, to away from the edge]
-    this.stops = STOPS.map(([i, k, n, m]) => ({ i, k, n, m, hl: k === 1 ? 36 : 28, D: k === 1 ? 27 : 19, box: k === 1 ? [[-6.2, 6.2, 7.9, 9.1], [-6.2, 6.2, 13.9, 15.1], [-14, 13, 21, 27]] : [[-19, -4, 12.6, 18.4], [15, 24.2, 13, 15.8]] }));
+    this.stops = STOPS.map(([i, k, n, m, rest]) => ({ i, k, n, m, rest, px: rest ? 42 : 0, hl: rest ? 76 : k === 1 ? 36 : 28, D: rest ? 40 : k === 1 ? 27 : 19, box: rest ? [[35.8, 48.2, 7.9, 9.1], [35.8, 48.2, 13.9, 15.1], [28, 55, 21, 27], [-44, 4, 28.5, 39], [-70, -57, 28.5, 39], [9, 21, 31, 38], [-45, 14, 5.6, 11.4], ...[-37.5, -28.5, -19.5, -10.5, -4.5].map(u => [u - 1, u + 1, 21, 25.8])] : k === 1 ? [[-6.2, 6.2, 7.9, 9.1], [-6.2, 6.2, 13.9, 15.1], [-14, 13, 21, 27]] : [[-19, -4, 12.6, 18.4], [15, 24.2, 13, 15.8]] }));
     this.bz = new Uint8Array(n); this.sp = new Uint8Array(n); this.stops.forEach((s, q) => { for (let i = s.i - s.hl / 10 - 3 | 0; i <= s.i + s.hl / 10 + 4; i++) this.sp[i] = q + 1; });
     PASS[0] = this.x[16430]; PASS[1] = this.y[16430]; this.hash = new Map();
     for (let i = 0; i < n - 1; i++) { if (i >= this.main - 1 && i < this.J0) continue; const k = this.key(Math.floor(this.x[i] / 64), Math.floor(this.y[i] / 64)); let a = this.hash.get(k); if (!a) this.hash.set(k, a = []); a.push(i); }
@@ -113,7 +121,8 @@ class Geo {
     return out;
   }
   // interchange ramps, overpasses and side roads: [half width, isRamp, near from, near to, dx dy dz ..., bridge points]
-  addRoads(L) {
+  addRoads(L) { // the motorway runs without interchanges: its ramps, crossings and side roads are left out
+    L = L.filter(r => r[2] > 8300 && !r[1]);
     this.ex = L.map(r => { const n = r[4].length / 3, e = { hw: r[0], link: r[1], i0: r[2], i1: r[3], n, x: new Float64Array(n), y: new Float64Array(n), z: new Float64Array(n), b: new Uint8Array(n) }; let a = 0, b = 0, c = 0; for (let k = 0; k < n; k++) { e.x[k] = (a += r[4][k * 3]) / 10; e.y[k] = (b += r[4][k * 3 + 1]) / 10; e.z[k] = (c += r[4][k * 3 + 2]) / 10; } for (const k of r[5]) e.b[k] = 1; return e; });
     this.eh = new Map(); this.ex.forEach((e, q) => { for (let k = 0; k < e.n - 1; k++) { const c = this.key(Math.floor(e.x[k] / 64), Math.floor(e.y[k] / 64)); let a = this.eh.get(c); if (!a) this.eh.set(c, a = []); a.push(q, k); } });
   }
@@ -211,10 +220,14 @@ class Geo {
   // full terrain height. sink lowers the ground under the road for coarse meshes
   height(x, y, sink = 0) {
     let h = this.dem(x, y);
-    const sl = Math.min(1.2, Math.abs(this.dem(x + 24, y) - h) / 24 + Math.abs(this.dem(x, y + 24) - h) / 24);
+    const gx = (this.dem(x + 24, y) - h) / 24, gy = (this.dem(x, y + 24) - h) / 24, sl = Math.min(1.2, Math.abs(gx) + Math.abs(gy));
     const near = this.nearest(x, y); let nd = near ? this.nd : 1e6; const ns = this.ns, nlat = this.nlat;
     const am = sl * sstep(4, 60, nd);
-    if (am > .02) h += am * ((noise(x / 38, y / 38) - .5) * 26 + (.5 - Math.abs(noise(x / 71 + 9, y / 71) - .5) * 2) * 16) + sl * sstep(8, 30, nd) * (noise(x / 9, y / 9) - .5) * 6;
+    if (am > .02) { // water has cut the slopes into ribs and gullies that run downhill, small ones branching off big ones; bands of hard rock stand out as ledges
+      const l = Math.hypot(gx, gy) || 1, k = 1.35 * sstep(.12, .5, l), a = gully(x / 118, y / 118, -gy / l * k, gx / l * k), g1 = gx + a[1] * .5, g2 = gy + a[2] * .5, h1 = a[0], l2 = Math.hypot(g1, g2) || 1, b = gully(x / 43 + 7, y / 43, -g2 / l2 * k, g1 / l2 * k), hb = b[0], c = gully(x / 17, y / 17 + 3, -g2 / l2 * k, g1 / l2 * k)[0];
+      const crag = sstep(.5, .95, sl); h += am * (h1 * 15 + hb * 6.5 + (noise(x / 71 + 9, y / 71) - .5) * 14) + sl * sstep(8, 30, nd) * (c * 1.9 + (noise(x / 7, y / 7) - .5) * 2.2);
+      if (crag > 0) { const w = 17 + 9 * noise(x / 300, y / 300 + 5), t = (h + (noise(x / 90, y / 90) - .5) * 30) / w, q = t - Math.floor(t); h += (sstep(.3, .75, q) - q) * w * .42 * crag * sstep(14, 60, nd) * sstep(.35, .6, noise(x / 160 + 3, y / 160)); }
+    }
     this.water(x, y); const wd = this.wd, wl = this.wl; this.shore = wd;
     if (wd < 34 && wl > -900) { h = mix(h, wl + 1.2 + Math.max(0, wd) * .12, 1 - sstep(4, 34, wd)); if (wd < 3) h = Math.min(h, wl + 1.2 - Math.min(5, (3 - wd) * .45)); }
     this.rd = nd; this.tun = 0; let me = 99;
@@ -264,13 +277,13 @@ const mustard = (x, y) => { const u = x * .94 + y * .34, v = y * .94 - x * .34; 
 function paint(o, x, y, h, sl, dry, shore, rd) {
   const a = noise(x / 130, y / 130), b = noise(x / 21, y / 21);
   o[0] = 118; o[1] = 126; o[2] = 72; mixc(o, [134, 122, 82], a * .9);
-  const d = sstep(.3, .85, dry); mixc(o, [158, 138, 110], d); if (d > 0) mixc(o, [126, 110, 92], d * a * .8);
+  const d = sstep(.3, .85, dry); mixc(o, [150, 136, 116], d); if (d > 0) mixc(o, [118, 107, 95], d * a * .8);
   if (sl < .1 && h < 1700 && rd > 7 && shore > 25) {
     const u = x * .94 + y * .34, v = y * .94 - x * .34, k = hash(Math.floor(u / 46), Math.floor(v / 74)); const t = (1 - sstep(.05, .1, sl)) * (1 - sstep(.55, .8, dry));
     mixc(o, FIELD[k * 7 | 0], t); if (h < 1250 && mustard(x, y)) mixc(o, [214, 184, 44], t * .85); if ((u / 46 - Math.floor(u / 46)) < .12) mixc(o, [92, 98, 54], t * .7);
   }
   mixc(o, [50, 70, 40], forest(x, y, h, dry) * .85);
-  const rk = sstep(.55, 1.05, sl + (b - .5) * .3); mixc(o, dry > .5 ? (a > .5 ? [122, 102, 84] : [104, 92, 82]) : [110, 106, 94], rk * .85);
+  const rk = sstep(.55, 1.05, sl + (b - .5) * .3); mixc(o, dry > .5 ? (a > .5 ? [112, 101, 90] : [94, 88, 84]) : [110, 106, 94], rk * .85);
   if (rd < 12 && sl > .4) mixc(o, [142, 124, 102], .5);
   mixc(o, [112, 104, 96], sstep(3300, 4000, h) * .8);
   const hi = sstep(4150, 4700, h + (a - .5) * 700) * (1 - sstep(1.3, 2.2, sl) * .75), pass = dry < .5 && (x - PASS[0]) ** 2 + (y - PASS[1]) ** 2 < 6.4e7 ? sstep(1960, 2180, h + (a - .5) * 260 + (b - .5) * 120) * sstep(.42, .62, noise(x / 34 + 3, y / 34) * .65 + b * .35) * (1 - sstep(.5, .9, sl)) * (1 - sstep(2500, 2900, h) * .5) : 0, sn = Math.max(hi, pass * (rd < 1.5 ? 0 : 1)); // old snow lies in patches on the cold pass, and stays all year on the high peaks
@@ -282,9 +295,9 @@ function paint(o, x, y, h, sl, dry, shore, rd) {
 }
 
 /* ---------- chunk builder (runs in the worker) ---------- */
-const CELLS = [100, 40, 16];
+const CELLS = [128, 56, 24];
 // pieces of land with the narrow jeep track in them get a finer mesh
-function cells(g, ci, cj, lod) { if (lod || g.J0 === g.main) return CELLS[lod]; g.jc ||= (() => { const S = new Set(); for (let i = g.J0; i < g.n; i++) for (const a of [-20, 20]) for (const b of [-20, 20]) S.add(Math.floor((g.x[i] + a) / CH) + ',' + Math.floor((g.y[i] + b) / CH)); return S; })(); return g.jc.has(ci + ',' + cj) ? 180 : 100; }
+function cells(g, ci, cj, lod) { if (lod || g.J0 === g.main) return CELLS[lod]; g.jc ||= (() => { const S = new Set(); for (let i = g.J0; i < g.n; i++) for (const a of [-20, 20]) for (const b of [-20, 20]) S.add(Math.floor((g.x[i] + a) / CH) + ',' + Math.floor((g.y[i] + b) / CH)); return S; })(); return g.jc.has(ci + ',' + cj) ? 180 : 128; }
 function buildChunk(g, ci, cj, lod, dens) {
   const n = cells(g, ci, cj, lod), st = CH / n, x0 = ci * CH, y0 = cj * CH, w = n + 3, H = new Float32Array(w * w), RD = new Float32Array(w * w), SH = new Float32Array(w * w), TU = new Uint8Array(w * w), sink = [0, 1.6, 4][lod];
   let anyT = 0, wet = 0;
@@ -461,4 +474,4 @@ function geoWorker() {
   }).catch(err => postMessage({ t: 'err', m: String(err && err.stack) })); };
 }
 // These names are used by the module scripts as globals.
-if (typeof window !== 'undefined') Object.assign(window, { Geo, CH, OPP, T_MW, T_HWY, T_MTN, T_KKH, T_NEW, T_GRAVEL, T_CITY, F_BRIDGE, F_TUNNEL, F_UNPAVED, hash, gridIndex, sstep, mix });
+if (typeof window !== 'undefined') Object.assign(window, { Geo, CH, OPP, T_MW, T_HWY, T_MTN, T_KKH, T_NEW, T_GRAVEL, T_CITY, F_BRIDGE, F_TUNNEL, F_UNPAVED, hash, gridIndex, CELLS, sstep, mix });
