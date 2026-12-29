@@ -45,7 +45,7 @@ export class Police {
   start(p, dir, why, sum, text) { const o = this.G.at(p.i); this.chase = { p, i: p.i, dir, v: 0, lat: this.side(o), why, sum, text, t: 0, still: 0, ph: 0, k: 0, turn: 0, lost: 0, back: 0 }; p.done = 1; }
   update(dt, run) {
     const P = this.P, G = this.G, on = this.cfg.pol && run; this.t += dt; const jp = P.i >= G.main, v = Math.abs(P.v);
-    if (run) { this.run += v * dt; if (this.run > 1000) { this.run -= 1000; this.money(200); } } this.block(dt, run);
+    if (run) { this.run += v * dt; if (this.run > 1000) { this.run -= 1000; this.money(1000); } } this.block(dt, run);
     for (const p of this.posts) { const d = jp ? 999 : Math.abs((p.i > 0 ? p.i : p.b) - P.i); if (this.cfg.pol && d < 125 && !p.o && p.i >= 0) { if (!p.i) { if (!G.secs.has(Math.floor(p.b / 5000)) || !G.secs.has(Math.floor((p.b + 420) / 5000)) || this.find(p) < 0) continue; } p.o = this.build(p); this.car(); } else if (p.o && (d > 165 || !this.cfg.pol)) { this.W.drop(p.o); p.o = null; if (this.chase?.p !== p) p.done = 0; } }
     const c = this.chase; if (c && !this.cfg.pol) return this.end(2);
     if (!this.c) return; if (!c && this.stay) { if (Math.abs(this.stay.i - P.i) > 22) this.stay = null; else { this.put(this.stay.i, this.stay.lat, this.stay.dir); this.siren(0); this.hitCar(this.c); return; } }
