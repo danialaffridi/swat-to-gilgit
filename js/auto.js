@@ -82,10 +82,16 @@ export function wear(m, kind) {
     s.fragmentShader = f;
   }; const key = m.customProgramCacheKey?.bind(m); m.customProgramCacheKey = () => 'w' + kind + (m.userData.p ? 'mask' : ''); return m;
 }
+// real glass: what it mirrors stays bright however clear the glass is, and it mirrors more when seen from the side
+export function shine(m) {
+  const before = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { before?.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `{ float al = diffuseColor.a, fr = pow(1. - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0., 1.), 4.), na = clamp(al + (1. - al) * fr * .85, .02, 1.); outgoingLight = (totalDiffuse * al + totalSpecular + totalEmissiveRadiance) / na; diffuseColor.a = na; }
+#include <opaque_fragment>`); };
+  const key = m.customProgramCacheKey.bind(m); m.customProgramCacheKey = () => 'g' + key(); return m;
+}
 export const CM = {
   part: patchMR(new THREE.MeshStandardMaterial({ vertexColors: true, side: D })),
-  glass: new THREE.MeshPhysicalMaterial({ color: '#0b1115', roughness: .03, metalness: 0, transparent: true, opacity: .62, side: D, envMapIntensity: 1.5, depthWrite: false, specularIntensity: 1 }),
-  clear: new THREE.MeshPhysicalMaterial({ color: '#e8f0f4', roughness: .02, metalness: 0, transparent: true, opacity: .13, side: D, envMapIntensity: 1.6, depthWrite: false, specularIntensity: 1 }),
+  glass: shine(new THREE.MeshPhysicalMaterial({ color: '#0b1115', roughness: .03, metalness: 0, transparent: true, opacity: .62, side: D, envMapIntensity: 1.5, depthWrite: false, specularIntensity: 1 })),
+  clear: shine(new THREE.MeshPhysicalMaterial({ color: '#e8f0f4', roughness: .02, metalness: 0, transparent: true, opacity: .13, side: D, envMapIntensity: 1.6, depthWrite: false, specularIntensity: 1 })),
   dark: new THREE.MeshStandardMaterial({ color: '#0b1115', roughness: .05, metalness: .1, side: D }),
   amber: new THREE.MeshStandardMaterial({ color: '#d9730d', roughness: .2, side: D }),
   head: new THREE.MeshStandardMaterial({ color: '#dfe6ea', roughness: .1, metalness: .3, emissive: '#fff2d2', emissiveIntensity: 0, side: D }),
@@ -116,8 +122,8 @@ function textured(o, k, paint, id) { // where the picture is marked as paint it 
   return texM[key] = m;
 }
 export function assemble(id, o, paint, lamps, own) { // own: private copies of the body, so it can be dented
-  const G = new THREE.Group(), body = new THREE.Group(), pick0 = p => p.role === 'P' ? paint : p.role === 'G' ? CM.glass : p.role === 'C' ? CM.clear : p.role === 'H' ? lamps?.head || CM.head : p.role === 'T' ? lamps?.tail || CM.tail : p.role === 'A' ? CM.amber : p.role === 'X' ? textured(o, p.k, paint, id + (own ? '' : '.l')) : CM.part, pick = p => { const m = pick0(p); if (!own) return m; if (p.role === 'G') return G.glass ||= wear(CM.glass.clone(), 'glass'); if (p.role === 'X' && o.map[p.k].mask && !m.userData.w) { m.userData.w = 1; wear(m, 'paint'); } return m; };
-  for (const p of o.body) { const m = new THREE.Mesh(own ? p.g.clone() : p.g, pick(p)); if (own) m.geometry.setAttribute('dmg', new THREE.BufferAttribute(new Float32Array(p.g.attributes.position.count), 1)); m.castShadow = p.role !== 'G' && p.role !== 'H' && p.role !== 'C'; m.receiveShadow = own; m.role = p.role; if (p.role === 'G') m.renderOrder = 2; body.add(m); }
+  const G = new THREE.Group(), body = new THREE.Group(), pick0 = p => p.role === 'P' ? paint : p.role === 'G' ? CM.glass : p.role === 'C' ? CM.clear : p.role === 'H' ? lamps?.head || CM.head : p.role === 'T' ? lamps?.tail || CM.tail : p.role === 'A' ? CM.amber : p.role === 'X' ? textured(o, p.k, paint, id + (own ? '' : '.l')) : CM.part, pick = p => { const m = pick0(p); if (!own) return m; if (p.role === 'G') return G.glass ||= shine(wear(CM.glass.clone(), 'glass')); if (p.role === 'X' && o.map[p.k].mask && !m.userData.w) { m.userData.w = 1; wear(m, 'paint'); } return m; };
+  for (const p of o.body) { const m = new THREE.Mesh(own ? p.g.clone() : p.g, pick(p)); if (own) m.geometry.setAttribute('dmg', new THREE.BufferAttribute(new Float32Array(p.g.attributes.position.count), 1)); m.castShadow = p.role !== 'G' && p.role !== 'H' && p.role !== 'C'; m.receiveShadow = true; m.role = p.role; if (p.role === 'G') m.renderOrder = 2; body.add(m); }
   G.add(body); G.body = body; G.wheels = []; const S = o.wh?.[o.src ?? 0];
   (o.wh || []).forEach((w, i) => { const h = new THREE.Group(), n = new THREE.Group(), t = new THREE.Group(); for (const p of o.wheel) { const m = new THREE.Mesh(p.g, pick0(p)); m.castShadow = own; t.add(m); } t.scale.setScalar(w[3] / S[3]); if (S[2] * w[2] < 0) t.rotation.y = Math.PI; n.add(t); h.add(n); h.position.set(w[0], w[1], w[2]); G.add(h); G.wheels.push({ h, w: n, front: w[5] !== undefined ? !!w[5] : i % 2 === 0 }); });
   return G;

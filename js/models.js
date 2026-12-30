@@ -124,6 +124,8 @@ function lobes(X) {
   X.clearRect(512, 0, 512, 512); const c = X.canvas, cut = (sx, sy, sw, sh, dx, dy, w, h, soft) => { const t = canvas(w, h, x => { x.drawImage(c, sx, sy, sw, sh, 0, 0, w, h); const I = x.getImageData(0, 0, w, h), d = I.data; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const u = (i / w - .5) * 2, v = (j / h - .5) * 2, a = Math.atan2(v, u), e = soft ? Math.hypot(u, v) + .16 * Math.sin(a * 5 + 1) + .1 * Math.sin(a * 11) + (Math.sin(i * .9) * Math.sin(j * .8)) * .1 : u < -.9 ? 0 : 0; if (e > .86) d[(j * w + i) * 4 + 3] = 0; } x.putImageData(I, 0, 0); }); X.drawImage(t, dx, dy); };
   cut(1090, 40, 230, 230, 512, 0, 256, 256, 1); cut(1090, 552, 230, 230, 768, 0, 256, 256, 1); cut(262, 226, 246, 104, 512, 256, 512, 256, 0);
 }
+// light goes round and through leaves and grass: they glow when the sun is behind them and have no hard dark side
+export const leafy = s => { s.fragmentShader = s.fragmentShader.replace('#include <lights_lambert_pars_fragment>', THREE.ShaderChunk.lights_lambert_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );\n\tvec3 irradiance = dotNL * directLight.color;', 'float nl=dot(geometryNormal,directLight.direction), th=pow(saturate(dot(-geometryViewDir,directLight.direction)),3.);\n\tvec3 irradiance=(saturate((nl+.35)/1.35)+vec3(.95,1.1,.35)*(.16*saturate(.4-nl)+.75*th)*(1.-smoothstep(.22,.5,material.diffuseColor.b)))*directLight.color;')); };
 export function plants(rich = false) {
   const o = {}, V = THREE.Vector3; class Tree {
     constructor() { this.p = []; this.n = []; this.u = []; }
@@ -152,7 +154,15 @@ export function plants(rich = false) {
     for (let i = 0; i < p.count; i++) { const t = K.get(key(i)); v.set(...t).normalize(); v.x += N.getX(i) * .8; v.y += N.getY(i) * .8; v.z += N.getZ(i) * .8; v.normalize(); N.setXYZ(i, v.x, v.y, v.z); }
   } m.add(rg, '#8b7d6d', 0, .35, 0); o.rock = m.mesh(null).geometry;
   o.mat = new THREE.MeshLambertMaterial({ map: atlas(rich), alphaTest: .42, side: THREE.DoubleSide, alphaToCoverage: true });
-  o.mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;'); };
+  o.mat.onBeforeCompile = s => {
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;').replace('#include <common>', '#include <common>\nvarying vec3 vTi;').replace('#include <map_fragment>', '#include <map_fragment>\nif(diffuseColor.g>diffuseColor.r*1.02) diffuseColor.rgb*=vTi*1.22;'); leafy(s);
+    // no two trees have quite the same green
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTi;').replace('#include <begin_vertex>', `#include <begin_vertex>
+vTi=vec3(1.);
+#ifdef USE_INSTANCING
+{ vec2 q=instanceMatrix[3].xz; float a=fract(sin(dot(q,vec2(12.9898,78.233)))*43758.5453), b=fract(sin(dot(q,vec2(39.346,11.135)))*24634.6345); vTi=mix(vec3(.82,.9,.72),vec3(1.34,1.14,.86),a)*(.82+.4*b)*mix(.72,1.12,smoothstep(-.3,.9,normal.y)); }
+#endif`);
+  };
   return o;
 }
 export function sheepGeo() { const m = new Mold(), g = new THREE.IcosahedronGeometry(.42, 1); g.scale(1.35, .95, .9); m.add(g, '#ece6d8', 0, .68, 0); m.box(.3, .26, .22, '#3a332c', .66, .86); for (const x of [-.3, .3]) for (const z of [-.18, .18]) m.box(.08, .45, .08, '#3a332c', x, .22, z); return m.mesh(null).geometry; }

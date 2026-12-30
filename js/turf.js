@@ -1,7 +1,7 @@
 // Grass around the car: thousands of small tufts of thin blades. Each takes the colour of the ground it stands on, bends in the wind and shrinks away with distance.
 // The worker finds the places with every near piece of land (chunk.turf, sorted in 16 m squares); here the squares around the camera are put into one mesh.
 import * as THREE from 'three';
-import { canvas, tex } from './models.js';
+import { canvas, tex, leafy } from './models.js';
 const SQ = 16, NQ = 40;
 function blades() { // 4 kinds side by side: short lawn, long grass with seed heads, dry straw, mustard in flower. Drawn light, the ground colour is multiplied in
   const S = 256, rnd = Math.random, c = canvas(S * 4, S, x => {
@@ -21,7 +21,7 @@ export class Turf {
     const m = this.mat = new THREE.MeshLambertMaterial({ map: blades(), alphaTest: .38, side: THREE.DoubleSide, alphaToCoverage: q > 0 }); this.un = { tm: { value: 0 }, eye: { value: new THREE.Vector3() }, far: { value: this.R }, sn: { value: 0 }, wd: { value: 1 } };
     m.onBeforeCompile = s => { Object.assign(s.uniforms, this.un); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 iP; attribute vec4 iC; uniform float tm,far,sn,wd; uniform vec3 eye; varying vec3 vT; varying float vH;').replace('#include <uv_vertex>', '#include <uv_vertex>\nfloat kd=floor(iC.a*3.+.5); vMapUv=vec2((uv.x*.96+.02+kd)*.25,uv.y);')
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=vec3(0.,1.,0.);').replace('#include <begin_vertex>', `float ph=fract(iP.x*3.17+iP.z*5.31)*6.283, ds=distance((modelMatrix*vec4(iP.xyz,1.)).xz,eye.xz), k=iP.w*smoothstep(far,far*.62,ds)*(1.-.92*sn); vec3 transformed=position; { float c=cos(ph),s=sin(ph); transformed.xz=mat2(c,s,-s,c)*transformed.xz; } float tall=kd>.5&&kd<2.5?.62:kd>2.5?.72:.36; transformed*=vec3(.78,tall,.78)*k; float w=sin(tm*1.9+iP.x*.35+iP.z*.21)*.6+sin(tm*4.3+ph)*.25; transformed.x+=uv.y*uv.y*w*.09*k*wd; transformed.z+=uv.y*uv.y*w*.05*k*wd; transformed+=iP.xyz; vT=iC.rgb; vH=uv.y;`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vT; varying float vH;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb*=vT*mix(.95,2.55,vH);').replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;'); };
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vT; varying float vH;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb*=vT*mix(.95,2.55,vH);').replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;'); leafy(s); };
     this.m = new THREE.Mesh(g, m); this.m.frustumCulled = false; this.m.receiveShadow = true; this.m.visible = false; this.k = '';
   }
   update(dt, x, y, cam, snow, run) { // x, y: where the camera is on the map
