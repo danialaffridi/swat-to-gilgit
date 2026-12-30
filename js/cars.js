@@ -19,6 +19,9 @@ export const CARS = {
   city: C("Honda City", 1, 4.55, 1.954, 1.513, 2.6, 0.31, 51, 4.7, 0.5, 119, 145, 1110, 'FWD', '#1d1f23'),
   civic: C("Honda Civic RS", 1, 4.68, 1.9, 1.417, 2.733, 0.322, 59, 6.2, 0.5, 176, 240, 1370, 'FWD', '#f1f2f2'),
   grande: C("Toyota Corolla Altis", 1, 4.63, 1.88, 1.438, 2.689, 0.321, 55, 5, 0.5, 138, 173, 1300, 'FWD', '#e9ecee'),
+  corolla09: C("Toyota Corolla S 2009", 1, 4.54, 1.76, 1.465, 2.6, 0.317, 53, 4.8, 0.5, 132, 174, 1260, 'FWD', '#b2b7bc'),
+  crown97: C("Toyota Crown 1997", 1, 4.82, 1.76, 1.425, 2.78, 0.322, 59, 5.9, 0.45, 220, 294, 1500, 'RWD', '#b4b9be'),
+  crown13: C("Toyota Crown Hybrid 2013", 1, 4.895, 1.8, 1.46, 2.85, 0.333, 60, 6.3, 0.5, 217, 300, 1650, 'RWD', '#b3b8b9'),
   camry: C("Toyota Camry", 1, 4.885, 1.93, 1.471, 2.83, 0.335, 60, 6, 0.5, 203, 247, 1530, 'FWD', '#1d1f23'),
   markx: C("Toyota Mark II", 1, 4.76, 1.98, 1.394, 2.76, 0.32, 66, 7.4, 0.4, 276, 378, 1480, 'RWD', '#1d1f23'),
   haval: C("Haval Big Dog", 2, 4.62, 1.96, 1.712, 2.749, 0.365, 55, 5.6, 0.85, 208, 325, 1690, 'AWD', '#5d6b52'),
@@ -54,7 +57,7 @@ function rider(x, y, z, hx, hy, hz, fx, fy) {
 }
 
 // how hard it corners, by group, with a few vehicles of their own
-export const GRIP = { 0: 1, 1: 1.03, 2: .93, 3: 1.14, 4: .88, civic: 1.07, grande: 1.04, camry: 1.03, markx: 1.09, r34: 1.22, typer: 1.2, rs6: 1.18, p911: 1.28, gt3: 1.42, mehran: .95, bus: .74, truck: .7, rick: .72 };
+export const GRIP = { 0: 1, 1: 1.03, 2: .93, 3: 1.14, 4: .88, civic: 1.07, grande: 1.04, camry: 1.03, markx: 1.09, crown13: 1.05, r34: 1.22, typer: 1.2, rs6: 1.18, p911: 1.28, gt3: 1.42, mehran: .95, bus: .74, truck: .7, rick: .72 };
 let blob; export function shadowBlob(L, W) { if (!blob) blob = new THREE.MeshBasicMaterial({ map: tex(canvas(128, 128, x => { x.filter = 'blur(12px)'; x.fillStyle = 'rgba(0,0,0,.85)'; x.fillRect(26, 26, 76, 76); }), false), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); const m = new THREE.Mesh(new THREE.PlaneGeometry(L * 1.45, W * 1.6), blob); m.rotation.x = -Math.PI / 2; m.position.y = .03; m.renderOrder = 1; return m; }
 const paints = {}, newPaint = color => new THREE.MeshPhysicalMaterial({ color, roughness: .34, metalness: .32, clearcoat: 1, clearcoatRoughness: .04, side: THREE.DoubleSide });
 // middle of the lamps on one end: [height, distance from the centre line]

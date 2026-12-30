@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { canvas, tex } from './models.js';
 import { wheel } from './steer.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), cl = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, sm = (a, b, x) => { const t = cl((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const OLD = 'mehran corolla prado bolan truck bus', SPORT = 'supra supra4 typer r34 rs6 mustang p911 gt3', BEIGE = 'lc300 camry grande fortuner markx sportage hiace', BIG = 'truck bus';
+const OLD = 'mehran corolla prado bolan truck bus', SPORT = 'supra supra4 typer r34 rs6 mustang p911 gt3', BEIGE = 'crown97 crown13 lc300 camry grande fortuner markx sportage hiace', BIG = 'truck bus';
 const is = (s, id) => s.split(' ').includes(id);
 
 /* ---------- small building helpers ---------- */

@@ -22,6 +22,9 @@ export const ENGINES = {
   civic: E('1.5L turbo, 4 cylinder', I4, 1498, 720, 6700, { pipe: 3.3, mute: 1300, rough: .05, turbo: .4, grit: .25, body: [[170, .6], [520, .45]], box: 'cvt', horn: [430, 540], lv: 1.05 }),
   markx: E('2.5L turbo, inline 6', I6, 2492, 700, 7000, { pipe: 3.6, mute: 1500, rough: .05, tick: .15, grit: .2, turbo: .7, pop: .5, body: [[150, .6], [390, .5], [900, .2]], gears: 5, horn: [390, 490], lv: 1.05 }),
   grande: E('1.8L, 4 cylinder', I4, 1798, 700, 6500, { pipe: 3.4, mute: 900, rough: .05, body: [[170, .5], [400, .3]], box: 'cvt', horn: [410, 510] }),
+  corolla09: E('1.8L, 4 cylinder', I4, 1798, 680, 6400, { pipe: 3.4, mute: 950, rough: .05, body: [[165, .5], [420, .3]], box: 'auto', gears: 4, horn: [405, 505] }),
+  crown97: E('3.0L, inline 6', I6, 2997, 650, 6300, { pipe: 3.6, mute: 1050, rough: .04, body: [[130, .6], [340, .4]], box: 'auto', gears: 5, horn: [380, 480], lv: 1.05 }),
+  crown13: E('2.5L hybrid, 4 cylinder', I4, 2493, 700, 6400, { pipe: 3.6, mute: 800, rough: .04, body: [[150, .5], [380, .3]], box: 'cvt', horn: [385, 485], lv: .95 }),
   camry: E('2.5L, 4 cylinder', I4, 2487, 680, 6600, { pipe: 3.5, mute: 1000, rough: .05, body: [[150, .6], [400, .35]], box: 'auto', gears: 8, horn: [400, 500], lv: 1.05 }),
   haval: E('2.0L turbo, 4 cylinder', I4, 1998, 720, 6200, { pipe: 3.5, mute: 950, rough: .07, turbo: .5, body: [[140, .6], [390, .3]], box: 'auto', gears: 7, horn: [390, 490], lv: 1.05 }),
   typer: E('2.0L VTEC turbo, 4 cylinder', I4, 1996, 800, 7000, { pipe: 3.0, mute: 2200, rough: .06, turbo: .9, grit: .6, pop: .9, body: [[180, .7], [560, .6]], gears: 6, horn: [430, 540], lv: 1.25 }),
@@ -104,7 +107,7 @@ const raw = new Map(), get = f => { let p = raw.get(f); if (!p) { p = fetch(`dat
 const LUT = Float32Array.from({ length: 256 }, (_, b) => { const m = (b - 128) / 127; return Math.sign(m) * (256 ** Math.abs(m) - 1) / 255; });
 // one packed loop to an audio buffer; the ends are blended so that it repeats without a click
 function unpack(c, d, rate, smooth = 0) { const s = atob(d), n = s.length, x = new Float32Array(n); for (let i = 0; i < n; i++) x[i] = LUT[s.charCodeAt(i)]; if (smooth) for (let i = 0; i < smooth; i++) { const t = i / smooth; x[i] *= t; x[n - 1 - i] *= t; } const b = c.createBuffer(1, n, rate); b.copyToChannel(x, 0); return b; }
-const SAME = { tucson: 'sportage', haval: 'sportage', grande: 'corolla', camry: 'city' }; // four quiet 4-cylinder engines share a recording
+const SAME = { tucson: 'sportage', haval: 'sportage', grande: 'corolla', corolla09: 'corolla', crown97: 'markx', crown13: 'city', camry: 'city' }; // four quiet 4-cylinder engines share a recording
 const banks = new Map(); export function bank(c, id) { const f = SAME[id] || id; let p = banks.get(f); if (!p) { p = get(f).then(q => q.loops.map(l => ({ f: l.f, b: unpack(c, l.d, q.rate) }))); p.catch(() => banks.delete(f)); banks.set(f, p); } return p; }
 export const river = c => get('river').then(q => unpack(c, q.loops[0].d, q.rate));
 // firing pulses per second at this engine speed, laid over the range that was recorded
@@ -144,6 +147,9 @@ const REAL = {
   corolla: ['omega', 1.06, .3, 1.57, [4, -5, 6.8, 6.5, -2.9, -0.4]],
   grande: ['camry', .98, .3, 1.74, [4, 5, -3.2, -7, -7, -7]],
   yaris: ['camry', 1.05, .3, 1.93, [4, 4.4, -3.6, -6.5, -7, -5.9]],
+  corolla09: ['camry', 1.02, .35, 1.78, [4, 4.6, -3, -7, -7, -6.4]],
+  crown97: ['six', .96, .35, 1.16, [4, 6, -6, -7, 7, 7]],
+  crown13: ['camry', .92, .25, 1.66, [4, 4, -4.5, -7, -7, -7]],
   camry: ['camry', .9, .4, 1.80, [4, 4.3, -3.7, -7, -7, -7]],
   civic: ['merc', 1.02, .8, 1.02, [4, 4.2, 2.7, 6.9, 0.5, -7]],
   typer: ['merc', .95, 2, 1.00, [1.2, 0.2, 7, 9, 0.3, -7]],
@@ -169,7 +175,7 @@ const REAL = {
   bike: ['single', 1.3, .9, 0.84, [4, -5, 4.1, 11, 6.5, 3.8]],
 };
 // A better engine sounds like a better engine. Per vehicle, the engine that goes in at stage 1, 2 and 3 ('' = its own engine, tuned harder)
-const SMALL = ['city', 'typer', 'supra4'], FOUR = ['civic', 'typer', 'supra4'], SWAP = { alto: SMALL, mehran: SMALL, bolan: SMALL, wagonr: SMALL, vitz: SMALL, cultus: FOUR, swift: FOUR, city: FOUR, corolla: FOUR, grande: FOUR, yaris: FOUR, camry: FOUR, haval: FOUR, sportage: FOUR, tucson: FOUR, civic: ['', 'typer', 'supra4'], typer: ['', 'r34', 'supra4'], prado: ['civic', 'lc300', 'mustang'], fortuner: ['', 'lc300', 'mustang'], revo: ['', 'lc300', 'mustang'], hiace: ['', 'lc300', 'rs6'], lc300: ['', 'rs6', 'mustang'] };
+const SMALL = ['city', 'typer', 'supra4'], FOUR = ['civic', 'typer', 'supra4'], SWAP = { alto: SMALL, mehran: SMALL, bolan: SMALL, wagonr: SMALL, vitz: SMALL, cultus: FOUR, swift: FOUR, city: FOUR, corolla: FOUR, grande: FOUR, corolla09: FOUR, crown13: FOUR, yaris: FOUR, camry: FOUR, haval: FOUR, sportage: FOUR, tucson: FOUR, civic: ['', 'typer', 'supra4'], typer: ['', 'r34', 'supra4'], prado: ['civic', 'lc300', 'mustang'], fortuner: ['', 'lc300', 'mustang'], revo: ['', 'lc300', 'mustang'], hiace: ['', 'lc300', 'rs6'], lc300: ['', 'rs6', 'mustang'] };
 const fits = new Map(); export function fitted(id, k = 0) { // the engine under the bonnet: its data, its recording and its name
   const key = id + k; let q = fits.get(key); if (q) return q; const own = ENGINES[id], far = k > 3, d = far ? DONORS[k - 4] : k ? SWAP[id]?.[k - 1] || id : id, D = ENGINES[d], R = REAL[d], self = d === id, up = self ? far ? 0 : k : far ? .5 : k * .4;
   const e = self && !k ? own : { ...D, box: own.box, gears: own.gears, horn: own.horn, tune: own.tune, n: self ? own.n + ['', ', tuned', ', big cams', ', race engine'][k] : D.n, rough: D.rough + (self && !far ? .05 * k : 0), pop: Math.min(1, (D.pop || 0) + (own.diesel && self || D.diesel ? 0 : far ? .15 : .14 * k)) };
@@ -229,7 +235,7 @@ export class Passing {
 }
 
 /* ---------- horns: real ones, each at its own pitch. The truck plays a tune written for this game on a real air horn ---------- */
-const HORN = { alto: ['small', 1], mehran: ['small', .9], cultus: ['small', .96], wagonr: ['small', 1.06], swift: ['nissan', 1.05], vitz: ['toyota', 1.1], corolla: ['toyota', .94], yaris: ['toyota', 1.04], city: ['honda', 1.03], civic: ['honda', 1.1], markx: ['nissan', .95], sportage: ['nissan', 1], tucson: ['nissan', 1.09], grande: ['toyota', .98], camry: ['toyota', .88], haval: ['nissan', .97], typer: ['honda', 1.14], r34: ['nissan', 1.08], p911: ['nissan', 1.17], rs6: ['nissan', .92], mustang: ['jeep', 1.12], gt3: ['honda', .9], fortuner: ['jeep', .92], prado: ['jeep', 1], lc300: ['nissan', .84], revo: ['jeep', 1.08], supra: ['nissan', 1.13], supra4: ['honda', .94], bolan: ['small', .85], hiace: ['jeep', .85], bus: ['bus', 1], rick: ['small', 1.3], bike: ['small', 1.5], truck: ['truck', 1] };
+const HORN = { alto: ['small', 1], mehran: ['small', .9], cultus: ['small', .96], wagonr: ['small', 1.06], swift: ['nissan', 1.05], vitz: ['toyota', 1.1], corolla: ['toyota', .94], yaris: ['toyota', 1.04], city: ['honda', 1.03], civic: ['honda', 1.1], markx: ['nissan', .95], sportage: ['nissan', 1], tucson: ['nissan', 1.09], grande: ['toyota', .98], camry: ['toyota', .88], corolla09: ['toyota', 1.01], crown97: ['toyota', .9], crown13: ['toyota', .85], haval: ['nissan', .97], typer: ['honda', 1.14], r34: ['nissan', 1.08], p911: ['nissan', 1.17], rs6: ['nissan', .92], mustang: ['jeep', 1.12], gt3: ['honda', .9], fortuner: ['jeep', .92], prado: ['jeep', 1], lc300: ['nissan', .84], revo: ['jeep', 1.08], supra: ['nissan', 1.13], supra4: ['honda', .94], bolan: ['small', .85], hiace: ['jeep', .85], bus: ['bus', 1], rick: ['small', 1.3], bike: ['small', 1.5], truck: ['truck', 1] };
 // beats and notes (half steps above the horn's own note); two pipes sound together
 const TUNE = [[0, 0], [1, 4], [1.5, 7], [2, 9], [3, 7], [3.5, 4], [4, 5], [5, 9], [5.5, 7], [6, 4], [7, 2], [7.5, 4], [8, 0], [9, -3], [9.5, 0], [10, 2], [11, 4], [11.5, 2], [12, 0], [13, 7], [13.5, 4], [14, 0]], BEAT = .19, BARS = 16;
 const horns = new Map(); export function hornBuffer(c, id) {
