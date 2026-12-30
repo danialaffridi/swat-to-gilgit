@@ -125,7 +125,7 @@ function lobes(X) {
   cut(1090, 40, 230, 230, 512, 0, 256, 256, 1); cut(1090, 552, 230, 230, 768, 0, 256, 256, 1); cut(262, 226, 246, 104, 512, 256, 512, 256, 0);
 }
 // light goes round and through leaves and grass: they glow when the sun is behind them and have no hard dark side
-export const leafy = s => { s.fragmentShader = s.fragmentShader.replace('#include <lights_lambert_pars_fragment>', THREE.ShaderChunk.lights_lambert_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );\n\tvec3 irradiance = dotNL * directLight.color;', 'float nl=dot(geometryNormal,directLight.direction), th=pow(saturate(dot(-geometryViewDir,directLight.direction)),3.);\n\tvec3 irradiance=(saturate((nl+.35)/1.35)+vec3(.95,1.1,.35)*(.16*saturate(.4-nl)+.75*th)*(1.-smoothstep(.22,.5,material.diffuseColor.b)))*directLight.color;')); };
+export const leafy = s => { s.fragmentShader = s.fragmentShader.replace('#include <lights_lambert_pars_fragment>', THREE.ShaderChunk.lights_lambert_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );\n\tvec3 irradiance = dotNL * directLight.color;', 'float nl=dot(geometryNormal,directLight.direction), th=pow(saturate(dot(-geometryViewDir,directLight.direction)),3.);\n\tvec3 irradiance=(saturate((nl+.35)/1.35)+vec3(.92,1.05,.62)*(.14*saturate(.4-nl)+.42*th)*(1.-smoothstep(.22,.5,material.diffuseColor.b)))*directLight.color;')); };
 export function plants(rich = false) {
   const o = {}, V = THREE.Vector3; class Tree {
     constructor() { this.p = []; this.n = []; this.u = []; }
@@ -155,7 +155,7 @@ export function plants(rich = false) {
   } m.add(rg, '#8b7d6d', 0, .35, 0); o.rock = m.mesh(null).geometry;
   o.mat = new THREE.MeshLambertMaterial({ map: atlas(rich), alphaTest: .42, side: THREE.DoubleSide, alphaToCoverage: true });
   o.mat.onBeforeCompile = s => {
-    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;').replace('#include <common>', '#include <common>\nvarying vec3 vTi;').replace('#include <map_fragment>', '#include <map_fragment>\nif(diffuseColor.g>diffuseColor.r*1.02) diffuseColor.rgb*=vTi*1.22;'); leafy(s);
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;').replace('#include <common>', '#include <common>\nvarying vec3 vTi;').replace('#include <map_fragment>', '#include <map_fragment>\nif(diffuseColor.g>diffuseColor.r*1.02) diffuseColor.rgb*=vTi*1.22; else if(diffuseColor.b<.3) { float lu=dot(diffuseColor.rgb,vec3(.35,.5,.15)); diffuseColor.rgb=mix(vec3(lu)*vec3(.82,.97,.86),diffuseColor.rgb,.1); }'); leafy(s);
     // no two trees have quite the same green
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTi;').replace('#include <begin_vertex>', `#include <begin_vertex>
 vTi=vec3(1.);
