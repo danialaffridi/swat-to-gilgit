@@ -392,7 +392,7 @@ const NAMES = [[[6, 8, 11, 5, 13, 17, 18, 20, 21, 22, 23, 24, 25, 26, 27], [0, 1
 const pickOf = (k, km, h) => { const a = NAMES[km < 165 ? 0 : 1][k]; return a[h * a.length | 0]; }, sgl = n => n < 12 ? 27 + (n >> 2) : 29 + (n >> 2);
 function houses(g, B, x0, y0, lod, dens) {
   // every face carries a picture number in its colour's fourth value: 0-9 walls and roofs, 10-15 windows, 16-18 doors, 19-26 shops, 27-29 signs
-  const P = [], U = [], Q = [], K = [], C = [], N = [], white = [255, 255, 255];
+  const men = [], P = [], U = [], Q = [], K = [], C = [], N = [], white = [255, 255, 255];
   const face = (a, b, z0, z1, l, c, u0, u1, v0, v1, k, q) => { // upright a->b
     const nx = b[1] - a[1], ny = a[0] - b[0], L = Math.hypot(nx, ny) || 1, X = nx / L * 127, Z = -ny / L * 127;
     for (const e of [0, 1, 2, 0, 2, 3]) { const r = e === 1 || e === 2, t = e > 1, p = r ? b : a; P.push(p[0], t ? z1 : z0, -p[1]); U.push(r ? u1 : u0, t ? v1 : v0); C.push(c[0], c[1], c[2], l); N.push(X, 0, Z, 0); if (k) { Q.push(r ? q[1] : q[0], t ? q[2] : 0); K.push(k[0], k[1], k[2], k[3]); } else { Q.push(0, 0); K.push(0, 0, 0, GL); } }
@@ -451,6 +451,11 @@ function houses(g, B, x0, y0, lod, dens) {
       } else if (S === 23) { put(.4, .5, 0, .5, .4, .55, 42, wood); put(.4, .5, .55, .44, .34, .34, 31, lin([196, 170, 130])); }
       else if (rnd(12) > .5) { for (let i = 0; i < 3; i++) put(.5 + i * .34, .42, 0, .3, .32, .3 + rnd(i) * .3, 31, lin([190, 160, 118])); }
       GL = 0;
+      // who is here: the shopkeeper, guests at the tables, men who look or talk. [x, height, z, where he looks, what he does, a number of his own]
+      { const o0 = mid(e, 0, 0), o1 = mid(e, 0, 1), oa = Math.atan2(o1[1] - o0[1], o1[0] - o0[0]), who = (s, o, a, w, i) => { const m = at(s, o); men.push(m[0], Z, -m[1], oa + a, w, rnd(70 + i)); };
+        if (S === 25) { for (const s of cw > 3 ? [.75, cw - .8] : [cw * .5]) { if (rnd(s * 9 + 60) > .3) who(s - .2, .85 - .5, .1, 1, 1 + s); if (rnd(s * 9 + 61) > .45) who(s + .22, .85 + .5, 3.14 - .1, 1, 2 + s); if (rnd(s * 9 + 62) > .6) who(s + .28, .85 - .5, -.1, 1, 3 + s); } if (rnd(66) > .4) who(cw * .5 + .1, .02, 0, 2, 4); }
+        else if (open) { if (rnd(63) > .45) who(cw * .5, .3, (rnd(64) - .5) * .8, S === 22 && rnd(67) > .5 ? 2 : 3, 5); if (rnd(65) > .62 && plat > 1.2) { who(cw * .42, 1.45, 3.14 + (rnd(68) - .5) * .7, 3, 6); if (rnd(69) > .5) who(cw * .42 + .62, 1.5, 2.6, 4, 7); } }
+        else if (rnd(63) > .84) { who(cw * .4, .95, 1.4, 4, 8); who(cw * .4 + .85, .95, -1.6, 4, 9); } }
     };
     for (let e = 0; e < 4; e++) {
       const A = p[e], G = p[(e + 1) % 4], L = Math.hypot(A[0] - G[0], A[1] - G[1]), n = Math.max(1, Math.round(L / 3.4)), cw = L / n, isF = e === fr, l = isF ? wall : side, c = isF ? tint : stint;
@@ -516,7 +521,7 @@ function houses(g, B, x0, y0, lod, dens) {
       const R = Math.min(w, d) * .55; for (let i = 0; i < 14; i++) for (let j = 0; j < 5; j++) { const f = (i, j) => { const A = i * .4488, E = j * .3142, q = pt(Math.cos(A) * Math.cos(E) * R, Math.sin(A) * Math.cos(E) * R); return [q[0], z + Math.sin(E) * R * 1.15, -q[1]]; }, A = (i + .5) * .4488 + a, E = (j + .5) * .3142, n = [Math.cos(A) * Math.cos(E), Math.sin(E), -Math.sin(A) * Math.cos(E)]; tri(f(i, j), f(i + 1, j), f(i + 1, j + 1), 0, gc, ...n); tri(f(i, j), f(i + 1, j + 1), f(i, j + 1), 0, gc, ...n); }
     }
   }
-  return P.length ? { pos: new Float32Array(P), uv: new Float32Array(U), wq: new Float32Array(Q), wk: new Uint8Array(K), col: new Uint8Array(C), nr: new Int8Array(N) } : null;
+  return P.length ? { pos: new Float32Array(P), uv: new Float32Array(U), wq: new Float32Array(Q), wk: new Uint8Array(K), col: new Uint8Array(C), nr: new Int8Array(N), men } : null;
 }
 function gridIndex(n) {
   const m = n + 1, a = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * m + i; a.push(k, k + 1, k + m + 1, k, k + m + 1, k + m); }
