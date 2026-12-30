@@ -31,7 +31,7 @@ export function tune(s, m) {
 }
 // what the sound and the smoke need to know about the parts on the car
 export const PIPE = [1, 0, -1.5, .92, 1];
-export const silencer = m => look(m, 'silencer'), turbo = m => look(m, 'turbo'), box = m => look(m, 'gearbox') || {}, tyre = m => look(m, 'tyres') || {};
+export const finishOf = m => look(m, 'paint'), silencer = m => look(m, 'silencer'), turbo = m => look(m, 'turbo'), box = m => look(m, 'gearbox') || {}, tyre = m => look(m, 'tyres') || {};
 
 /* ---------- how the parts look ---------- */
 const RAY = new THREE.Raycaster(), dbl = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), seen = new Map();

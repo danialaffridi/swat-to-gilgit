@@ -5,6 +5,7 @@ import { CARS, GROUPS, GRIP } from './cars.js';
 import { ENGINES, fitted } from './sound.js';
 import { PARTS as ME } from './me.js';
 import { same } from './mods.js';
+import { PANELS } from './auto.js';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, $ = id => document.getElementById(id);
 export function room(R) {
@@ -44,7 +45,7 @@ export function figures(id, s) {
   for (const r of rows) r[1] ||= r[2] + '%'; const best = rows.slice(0, 5).reduce((a, r) => a + r[2], 0) / 5;
   return { rows, all: pc(best), line: `${e.n}. ${BOX[e.box]}, ${e.box === 'cvt' ? '6 steps in manual' : e.gears + ' gears'}. ${s.dr === '4x4' ? '4x4' : s.dr === 'AWD' ? 'All-wheel drive' : s.dr === 'FWD' ? 'Front-wheel drive' : 'Rear-wheel drive'}.` };
 }
-export function garageUI({ list, spec, pic, get, pick, colours, getCol, setCol, PARTS, mods, fits, cash, buy, wear, look, hear, hornOn, hornOff, close, self }) {
+export function garageUI({ list, spec, pic, get, pick, colours, getCol, setCol, tryCol, PARTS, mods, fits, cash, buy, wear, look, hear, hornOn, hornOff, close, self }) {
   const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }, order = GROUPS.flatMap((_, i) => list.filter(k => spec(k).g === i)); let busy = 0;
   const go = async k => { if (busy) return; busy = 1; mods.trial = null; await pick(k); busy = 0; show(); }, step = d => go(order[(order.indexOf(get()) + d + order.length) % order.length]);
   // seven-sided figure: the further out, the better
@@ -55,15 +56,27 @@ export function garageUI({ list, spec, pic, get, pick, colours, getCol, setCol, 
     $('gbars').replaceChildren(...[...f.rows, ['Overall', f.all + '%']].map(([n, v]) => { const d = mk('div'); d.append(mk('dt', '', n), mk('dd', '', v)); return d; })); web(f.rows.slice(0, 6).map((q, i) => [...q, short[i]]));
     if (shown !== id) { if (!shown ? !matchMedia('(max-width:820px)').matches : openG >= 0) openG = s.g; shown = id; }
     const box = $('gcars'), top = box.scrollTop; box.replaceChildren(...GROUPS.flatMap((g, i) => { const L = order.filter(k => spec(k).g === i), h = mk('button', 'cat', g), n = mk('span', '', L.length); h.append(n); h.setAttribute('aria-expanded', openG === i); if (s.g === i) h.classList.add('here'); h.onclick = () => { openG = openG === i ? -1 : i; box.scrollTop = 0; show(); }; if (openG !== i) return [h]; const d = mk('div'); d.append(...L.map(k => { const c = spec(k), b = mk('button', 'one'), im = mk('img'), t = mk('span'); im.src = pic(k); im.alt = ''; im.loading = 'lazy'; t.append(mk('b', '', c.n), mk('small', '', `${Math.round(c.vmax * 3.6)} km/h, ${c.hp} hp`)); b.append(im, t); b.setAttribute('aria-pressed', k === id); b.onclick = async () => { if (k === get()) return; b.classList.add('ld'); await go(k); }; return b; })); return [h, d]; })); box.scrollTop = top; { const c = box.querySelector('.one[aria-pressed=true]'); if (c && at !== id) c.scrollIntoView({ block: 'nearest', inline: 'nearest' }); at = id; }
-    $('gcol').hidden = id === 'truck'; $('gcol').replaceChildren(...colours.map((c, i) => { const b = mk('button', 'sw'); b.style.background = c || 'conic-gradient(#c2183a,#f4b81c,#1f8f5a,#17508c,#c2183a)'; b.ariaLabel = c ? 'Colour ' + i : 'Original colour'; b.setAttribute('aria-pressed', i === getCol()); b.onclick = () => { setCol(i); show(); }; return b; }));
+    $('gcolb').hidden = id === 'truck'; if (id === 'truck' && !$('gcp').hidden) colour(false);
+    $('gcoln').style.background = getCol(-1) || s.col; if (!$('gcp').hidden) { pan = -1; paints(); }
   };
+  // the paint shop: choose a panel (or click it on the car), then a ready colour or mix your own. Each car keeps its own
+  let pan = -1; const tint = new THREE.Color(), hsv = [0, 0, 0], toHsv = h => { tint.set(h).getRGB(tint, THREE.SRGBColorSpace); const { r, g, b } = tint, M = Math.max(r, g, b), d = M - Math.min(r, g, b); if (d > .004) hsv[0] = (M === r ? (g - b) / d + 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4) % 6 * 60; hsv[1] = M ? d / M : 0; hsv[2] = M; }, toHex = (h, s, v) => '#' + [5, 3, 1].map(n => { const k = (n + h / 60) % 6; return Math.round((v - v * s * Math.max(0, Math.min(k, 4 - k, 1))) * 255).toString(16).padStart(2, '0'); }).join('');
+  const bars = () => { const [h, s, v] = hsv; $('gmxh').value = h; $('gmxs').value = s * 100; $('gmxv').value = v * 100; $('gmxs').style.background = `linear-gradient(90deg,${toHex(h, 0, v)},${toHex(h, 1, v)})`; $('gmxv').style.background = `linear-gradient(90deg,#000,${toHex(h, s, 1)})`; $('gmxn').style.background = toHex(h, s, v); };
+  const paints = keep => { const id = get(), body = getCol(-1) || spec(id).col, now = getCol(pan), all = [pan < 0 ? ['Original', null, spec(id).col] : ['Same as car', null, body], ...colours], hit = all.find(c => c[1] === now); $('gcs').textContent = (pan < 0 ? 'Whole car' : PANELS[pan]) + ': ' + (hit ? hit[0] : 'your own mix'); if (!keep) { toHsv(now || body); bars(); }
+    $('gcc').replaceChildren(...['Whole car', ...PANELS].map((n, i) => { const b = mk('button'), d = mk('i'); d.style.background = getCol(i - 1) || body; b.append(d, n); b.setAttribute('aria-pressed', i - 1 === pan); b.onclick = () => panelOn(i - 1); return b; }));
+    const box = $('gcol'), at = box.scrollTop; box.replaceChildren(...all.map(([n, c, w]) => { const b = mk('button', 'cs'), d = mk('i'); d.style.background = c || w; b.append(d, mk('span', '', n)); b.setAttribute('aria-pressed', c === now); b.onclick = () => put(c); return b; })); box.scrollTop = at; };
+  const put = async (c, keep) => { if (busy) return; busy = 1; try { await setCol(pan, c); } finally { busy = 0; } $('gcoln').style.background = getCol(-1) || spec(get()).col; paints(keep); };
+  const VIEW = [[.75, .5], [.9, .75], [2.5, .4], [1.5, .15], [1.05, .22], [.5, .15], [2.7, .15], [2.2, .15]], panelOn = i => { pan = i; look(VIEW[i] || [1.05, .22]); paints(); $('gcc').children[i + 1].scrollIntoView({ block: 'nearest', inline: 'nearest' }); };
+  const colour = on => { $('gcp').hidden = !on; for (const q of ['#ge', '#gar .gfig', '#gar .gr']) document.querySelector(q).hidden = on; $('gar').classList.toggle('mod', on); if (on) { pan = -1; look([1.05, .22]); paints(); } else { look(null); show(); } };
+  $('gcolb').onclick = () => colour(true); $('gcx').onclick = () => colour(false);
+  ['gmxh', 'gmxs', 'gmxv'].forEach((k, i) => { const e = $(k); e.oninput = () => { hsv[i] = i ? e.value / 100 : +e.value; if (!i && hsv[1] < .05) hsv[1] = .85; if (i < 2 && hsv[2] < .05) hsv[2] = .7; bars(); tryCol(pan, toHex(...hsv)); }; e.onchange = () => put(toHex(...hsv), true); e.onkeydown = e.onkeyup = v => v.stopPropagation(); });
   // your own person: chips for what to change, then colours or choices
-  let mk0 = 'f'; const person = on => { $('gmp').hidden = !on; $('gpt').hidden = true; for (const q of ['#ge', '#gar .gfig', '#gar .gr']) document.querySelector(q).hidden = on; $('gar').classList.toggle('me', on); self.show(on); if (on) { $('gn').textContent = 'My character'; dress(); } else show(); };
+  let mk0 = 'f'; const person = on => { $('gmp').hidden = !on; $('gpt').hidden = true; $('gcp').hidden = true; for (const q of ['#ge', '#gar .gfig', '#gar .gr']) document.querySelector(q).hidden = on; $('gar').classList.toggle('me', on); self.show(on); if (on) { $('gn').textContent = 'My character'; dress(); } else show(); };
   const dress = () => { const m = self.get(), p = ME.find(q => q[0] === mk0); self.near(/^[fsbmhkq]$/.test(mk0)); $('gmc').replaceChildren(...ME.filter(q => q[0] !== 'q' || m.k).map(q => { const b = mk('button', '', q[1]); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', q[0] === mk0); b.onclick = () => { mk0 = q[0]; dress(); }; return b; })); const sel = $('gmc').querySelector('[aria-selected=true]'); sel?.scrollIntoView({ block: 'nearest', inline: 'center' });
     $('gmo').replaceChildren(...p[2].map((c, i) => { const col = c[0] === '#', none = c === '', b = mk('button', col ? 'sw' : 'pl', col ? null : none ? 'None' : c); if (col) { b.style.background = c; b.ariaLabel = p[1] + ' colour ' + (i + 1); } b.setAttribute('aria-pressed', m[mk0] === i); b.onclick = () => { self.set({ ...m, [mk0]: i }); dress(); }; return b; })); };
   $('gmeb').onclick = async () => { if (busy) return; await off(); part = null; parts(false); person(true); }; $('gmx').onclick = () => person(false); $('gmr').onclick = () => { self.set(Object.fromEntries(ME.map(([k, , L]) => [k, Math.floor(Math.random() * L.length)]))); dress(); };
   // changing parts: chips for the kind of part, then a card for each choice
-  let part = null, last = 'engine'; const rs = n => 'Rs ' + Math.round(n).toLocaleString('en'), parts = v => { part = v ? last : null; $('gpt').hidden = !v; for (const q of ['#ge', '#gar .gfig', '#gar .gr']) document.querySelector(q).hidden = !!v; $('gar').classList.toggle('mod', !!v); if (v) shop(true); else { look(null); off(); } };
+  let part = null, last = 'engine'; const rs = n => 'Rs ' + Math.round(n).toLocaleString('en'), parts = v => { part = v ? last : null; $('gpt').hidden = !v; $('gcp').hidden = true; for (const q of ['#ge', '#gar .gfig', '#gar .gr']) document.querySelector(q).hidden = !!v; $('gar').classList.toggle('mod', !!v); if (v) shop(true); else { look(null); off(); } };
   // a part you have not bought is only shown on the car. Buy keeps it, everything else takes it off again
   const off = async () => { if (!mods.trial || busy) return; busy = 1; mods.trial = null; try { await wear(); } finally { busy = 0; } show(); };
   const shop = turn => {
@@ -76,5 +89,5 @@ export function garageUI({ list, spec, pic, get, pick, colours, getCol, setCol, 
   };
   $('gpo').addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); $('gpo').scrollLeft += e.deltaY; } }, { passive: false }); $('gmod').onclick = () => parts(true); $('gpb').onclick = () => parts(false);
   $('gpv').onclick = () => step(-1); $('gnx').onclick = () => step(1); $('ghear').onclick = hear; $('gx').onclick = async () => { if (busy) return; await off(); close(); }; const h = $('ghorn'); h.onpointerdown = e => { e.preventDefault(); h.setPointerCapture(e.pointerId); hornOn(); }; h.onpointerup = h.onpointercancel = h.onlostpointercapture = hornOff; h.oncontextmenu = e => e.preventDefault();
-  return { open() { $('gar').hidden = false; person(false); parts(false); show(); }, show };
+  return { panel: i => { if (!$('gcp').hidden && i >= 0) panelOn(i); }, open() { $('gar').hidden = false; person(false); parts(false); show(); }, show };
 }
