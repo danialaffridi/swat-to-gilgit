@@ -1,4 +1,5 @@
 // Terrain streaming, road building, sky and roadside things.
+import { DOME } from './clouds.js';
 import * as THREE from "three";
 import { Boxes, Mold, M, canvas, tex, surfaces, plants } from './models.js';
 import { Ground, Walls } from './ground.js';
@@ -60,7 +61,7 @@ vS=sp; vL=position; vN2=normal; vW2=(modelMatrix*vec4(position,1.)).xyz;${far ? 
             { float lm=dot(diffuseColor.rgb,vec3(.3,.5,.2)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(lm)*vec3(1.05,1.,.93),rw*.42*(1.-smoothstep(.02,.12,diffuseColor.g-diffuseColor.r))); }
             ${gr.fine ? 'if(farK>0.){ vec4 cv=carve(nn,vec2(vW2.x,-vW2.z)+lAt,farK,1.); gNm=cv.xyz; diffuseColor.rgb*=1.+cv.w*.3; }' : ''}`} }`)
           .replace('#include <opaque_fragment>', '{ float nd=dot(gNm,sD); outgoingLight+=diffuseColor.rgb*sB*(1.-smoothstep(-.1,.45,nd))*(.35+.65*smoothstep(.95,.45,gNm.y)); }\n#include <opaque_fragment>')
-          .replace('#include <fog_fragment>', '{ float fo=smoothstep(.0012,.006,fogDensity); vec3 ex=exp(-vFogDepth*fogDensity*mix(vec3(.82,1.05,1.4),vec3(min(1.3,vFogDepth*fogDensity+.25)),fo)); vec3 hz=mix(fogColor,fogColor*vec3(.78,.91,1.08),exp(-vFogDepth*fogDensity*.7)*(1.-fo)); hz+=sH*pow(max(0.,dot(normalize(vW2-cameraPosition),sD)),5.)*(1.-fo); gl_FragColor.rgb=gl_FragColor.rgb*ex+hz*(1.-ex); }')
+          .replace('#include <fog_fragment>', '{ float fo=smoothstep(.0012,.006,fogDensity); vec3 ex=exp(-vFogDepth*fogDensity*mix(vec3(.82,1.05,1.4),vec3(min(1.3,vFogDepth*fogDensity+.25)),fo)); vec3 hz=mix(fogColor,fogColor*vec3(.78,.91,1.08),exp(-vFogDepth*fogDensity*.7)*(1.-fo)); hz+=sH*pow(max(0.,dot(normalize(vW2-cameraPosition),sD)),5.)*(1.-fo); gl_FragColor.rgb=mist(gl_FragColor.rgb*ex+hz*(1.-ex)); }')
           .replace('#include <normal_fragment_begin>', `vec3 normal=normalize((viewMatrix*vec4(gNm,0.)).xyz); vec3 nonPerturbedNormal=normal;`);
       }; m.customProgramCacheKey = () => 'ter' + far + gr.fine; return m;
     };
@@ -90,11 +91,15 @@ vS=sp; vL=position; vN2=normal; vW2=(modelMatrix*vec4(position,1.)).xyz;${far ? 
     this.hemi = new THREE.HemisphereLight('#bcd6ee', '#8a7a62', 1.4); this.yLamp = new THREE.PointLight('#ffd9a0', 0, 46, 1.6); this.scene.add(this.sun, this.sun.target, this.hemi, this.yLamp); this.scene.fog = new THREE.FogExp2('#bcd0de', .000035);
     this.su = { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sd: { value: new THREE.Vector3() }, sc: { value: new THREE.Color() }, nT: { value: this.S.noise }, ni: { value: 0 }, tm: this.time, sky: { value: null }, sk: { value: 0 }, rot: { value: 0 }, gain: { value: 1 }, ov: { value: 0 }, oc: { value: new THREE.Color() } }; this.skies = {};
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(80000, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.su, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: `varying vec3 d; uniform vec3 top,hor,sd,sc; uniform sampler2D nT; uniform float ni,tm,sk,rot,gain,ov; uniform vec3 oc; uniform sampler2D sky;
-      void main(){ vec3 v=normalize(d); float y=max(v.y,0.); vec3 c=mix(hor,top,pow(smoothstep(0.,.75,y),.55)); float s=max(dot(v,sd),0.); c+=sc*(pow(s,6.)*.16+pow(s,60.)*.3+smoothstep(.9994,.9998,s)*3.);
-      vec2 q=v.xz/(y+.12); float n=texture2D(nT,q*.045+tm*.0004).r*.65+texture2D(nT,q*.15+tm*.0007).r*.35; float cl=smoothstep(.52,.78,n)*smoothstep(.03,.22,y); c=mix(c,mix(hor,vec3(1.),.6)*(1.-ni*.85),cl*.7*(1.-ni*.6));
+      fragmentShader: DOME + `varying vec3 d; uniform vec3 top,hor,sd,sc; uniform sampler2D nT; uniform float ni,tm,sk,rot,gain,ov; uniform vec3 oc; uniform sampler2D sky;
+      void main(){ vec3 v=normalize(d); float y=max(v.y,0.); vec3 c=mix(hor,top,pow(smoothstep(0.,.75,y),.55)); float s=max(dot(v,sd),0.); c+=sc*(pow(s,6.)*.16+pow(s,60.)*.3+smoothstep(.9994,.9998,s)*3.*(1.-con*(1.-ni)));
+      vec2 q=v.xz/(y+.12); float n=texture2D(nT,q*.045+tm*.0004).r*.65+texture2D(nT,q*.15+tm*.0007).r*.35; float cl=smoothstep(.52,.78,n)*smoothstep(.03,.22,y)*(1.-con); c=mix(c,mix(hor,vec3(1.),.6)*(1.-ni*.85),cl*.7*(1.-ni*.6));
       float st=step(.985,texture2D(nT,q*.9).g)*step(.9,texture2D(nT,q*2.7+.3).g); c+=vec3(st*ni*(1.-cl));
-      if(sk>.5){ float el=asin(clamp(v.y,-1.,1.)); vec2 uv=vec2(fract(atan(v.z,v.x)/6.283185+rot),1.-(1.570796-max(el,-.08))/3.14159265*(1024./544.)); vec3 e=min(pow(texture2D(sky,uv).rgb,vec3(2.2)),vec3(.988)); vec3 q=e/(1.-e)*gain; q=mix(q,mix(q,hor,.75),smoothstep(.12,-.01,v.y)); c=q+sc*(1.-ov)*(smoothstep(.99985,.99995,s)*34.+pow(s,2600.)*2.2+pow(s,220.)*.5); } c=mix(c,oc*(.93+.14*texture2D(nT,v.xz/(y+.3)*.05+tm*.001).r),ov*(1.-.25*smoothstep(.1,.9,y)*(1.-ov)));
+      if(con>.5){ // clear air, thin high cloud, then the real clouds from clouds.js
+        c=mix(hor*.96,top,1.-exp(-y*mix(3.4,2.2,ni)))+sc*(pow(s,5.)*.12+pow(s,40.)*.22+pow(s,300.)*.5)*(1.-ni*.9); c+=vec3(st*ni);
+        vec2 e=v.xz/(y+.16); mat2 ro=mat2(.86,.5,-.5,.86); vec2 z=ro*e; float ci=texture2D(nT,z*vec2(.012,.05)+tm*.00006).r*.55+texture2D(nT,z*vec2(.04,.12)+vec2(.2,.6)+tm*.0001).r*.3+texture2D(nT,z*vec2(.15,.3)).r*.15; ci=smoothstep(.47,.8,ci)*smoothstep(.02,.3,y); c=mix(c,mix(hor,vec3(1.),.45)*(1.-.93*ni)*1.05+sc*pow(s,8.)*.35*(1.-ni),ci*.42);
+        vec4 q=mix(look(cl0,v,co0),look(cl1,v,co1),cf); c=c*q.a+q.rgb; c+=sc*(1.-ov)*q.a*q.a*(1.-ni)*(smoothstep(.99985,.99995,s)*34.+pow(s,2600.)*2.2); }
+      else if(sk>.5){ float el=asin(clamp(v.y,-1.,1.)); vec2 uv=vec2(fract(atan(v.z,v.x)/6.283185+rot),1.-(1.570796-max(el,-.08))/3.14159265*(1024./544.)); vec3 e=min(pow(texture2D(sky,uv).rgb,vec3(2.2)),vec3(.988)); vec3 q=e/(1.-e)*gain; q=mix(q,mix(q,hor,.75),smoothstep(.12,-.01,v.y)); c=q+sc*(1.-ov)*(smoothstep(.99985,.99995,s)*34.+pow(s,2600.)*2.2+pow(s,220.)*.5); } c=mix(c,oc*(.93+.14*texture2D(nT,v.xz/(y+.3)*.05+tm*.001).r),ov*(1.-.25*smoothstep(.1,.9,y)*(1.-ov)));
       gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -102,10 +107,10 @@ vS=sp; vL=position; vN2=normal; vW2=(modelMatrix*vec4(position,1.)).xyz;${far ? 
   }
   setTime(k) {
     const T = [ // azimuth, elevation, sun colour, power, sky top, horizon, ambient, fog, night, sky picture: where its sun is, brightness
-      { a: 100, e: 24, c: '#ffd9a6', p: 4.6, t: '#3f7fc0', h: '#cdd3d8', m: 1.05, f: .000034, n: 0, u: .6128, g: .82 }, { a: 155, e: 50, c: '#fff4e2', p: 5, t: '#2c74c4', h: '#bfd1e4', m: .95, f: .000025, n: 0, u: .5947, g: .95 },
+      { a: 100, e: 24, c: '#ffd9a6', p: 4.6, t: '#3f7fc0', h: '#cdd3d8', m: 1.05, f: .000034, n: 0, u: .6128, g: .82 }, { a: 155, e: 50, c: '#fff4e2', p: 5, t: '#3a74b4', h: '#c6d2de', m: .95, f: .000025, n: 0, u: .5947, g: .95 },
       { a: 262, e: 13, c: '#ffab5e', p: 4.4, t: '#41639f', h: '#eab98f', m: 1.05, f: .000036, n: .15, u: .6045, g: .72 }, { a: 200, e: 42, c: '#9db8ea', p: .55, t: '#060d22', h: '#1a2a45', m: .5, f: .00002, n: 1 }][k];
     const a = T.a * Math.PI / 180, e = T.e * Math.PI / 180; this.sd = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); this.sun.color.set(T.c); this.power = T.p; this.sun.intensity = T.p; this.hemi.intensity = this.amb = this.amb0 = T.m; this.hemi.color.set(T.n > .5 ? '#6f8cc4' : '#c4daf0'); this.hemi.groundColor.set(T.n > .5 ? '#2a3040' : '#9a866a');
-    this.su.top.value.set(T.t); this.su.hor.value.set(T.h); this.su.sd.value.copy(this.sd); this.su.sc.value.set(T.c).multiplyScalar(T.n > .5 ? .4 : 1); this.su.ni.value = T.n; this.su.sk.value = 0; this.now = k; if (T.u) { this.su.gain.value = T.g; this.su.rot.value = T.u - Math.atan2(this.sd.z, this.sd.x) / 6.283185; this.photo(k); } this.scene.fog.color.set(T.h); this.scene.fog.density = T.f; this.fogC = new THREE.Color(T.h); this.fogD = T.f; this.night = T.n;
+    this.su.top.value.set(T.t); this.su.hor.value.set(T.h); this.su.sd.value.copy(this.sd); this.su.sc.value.set(T.c).multiplyScalar(T.n > .5 ? .4 : 1); this.su.ni.value = T.n; this.su.sk.value = 0; this.now = k; if (T.u && !this.air2) { this.su.gain.value = T.g; this.su.rot.value = T.u - Math.atan2(this.sd.z, this.sd.x) / 6.283185; this.photo(k); } this.scene.fog.color.set(T.h); this.scene.fog.density = T.f; this.fogC = new THREE.Color(T.h); this.fogD = T.f; this.night = T.n;
 this.house.night.value = T.n > .5 ? 1 : 0; this.house.sky.value.set(T.h);
   }
   photo(k) { // photographed sky for this time of day; the painted one shows until it arrives
