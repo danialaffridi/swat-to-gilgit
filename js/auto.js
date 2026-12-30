@@ -55,7 +55,7 @@ vec3 paintFx(vec3 c,inout float r){
 }`;
 // separate colours for the panels of one car. set() takes { number of the panel: '#rrggbb' }
 export const PANELS = ['Bonnet', 'Roof', 'Boot', 'Doors', 'Front wings', 'Front bumper', 'Back bumper', 'Back sides'];
-const panels = () => ({ pn: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, a: { value: new THREE.Vector4() }, b: { value: new THREE.Vector4(1, -1, .3, 0) } });
+const panels = () => ({ pn: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, 0)) }, a: { value: new THREE.Vector4() }, b: { value: new THREE.Vector4(1, -1, .3, 0) } });
 const zones = new Map(), tone = new THREE.Color();
 function zone(G) { // measured once for each kind of car from its glass and wheels
   if (zones.has(G.kind)) return zones.get(G.kind); const H = G.S.H; let f = -9, b = 9, y = 9; for (const m of G.body.children) if (m.role === 'G') { const P = m.geometry.attributes.position; for (let i = 0; i < P.count; i++) { const h = P.getY(i), x = P.getX(i); if (h < H * .64 || h > H) continue; f = Math.max(f, x); b = Math.min(b, x); } for (let i = 0; i < P.count; i++) { const h = P.getY(i), x = P.getX(i); if (h > H * .5 && Math.abs(P.getZ(i)) > G.S.W * .36 && x < f - .3 && x > b + .3) y = Math.min(y, h); } }
