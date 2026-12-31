@@ -5,7 +5,7 @@
 import { DONORS } from './parts.js';
 // at crank angles (degrees of 720) and exhaust bank of each firing
 const even = (n, bank = [0]) => Array.from({ length: n }, (_, i) => [720 / n * i, bank[i % bank.length]]);
-const I3 = even(3), I4 = even(4), I6 = even(6), V6 = even(6, [0, 1]), V8 = even(8, [0, 1, 0, 0, 1, 0, 1, 1]), ONE = [[0, 0]];
+const I3 = even(3), I4 = even(4), I6 = even(6), V6 = even(6, [0, 1]), V8 = even(8, [0, 1, 0, 0, 1, 0, 1, 1]), ONE = [[0, 0]], TWO = [[0, 0], [360, 0]];
 // n label, f firing, cc, idle, red (rpm), pipe exhaust length m, mute silencer cut-off Hz, rough uneven cylinders, tick valve/injector noise,
 // diesel, turbo whistle, grit, body [Hz, gain] resonances, box gearbox type and gears, horn [Hz...], lv loudness
 const E = (n, f, cc, idle, red, o) => ({ n, f, cc, idle, red, pipe: 3.2, mute: 900, rough: .1, tick: .25, diesel: 0, turbo: 0, grit: 0, body: [[180, .5], [420, .3]], box: 'man', gears: 5, horn: [430, 540], lv: 1, split: .06, ...o });
@@ -45,9 +45,47 @@ export const ENGINES = {
   hiace: E('3.0L turbo diesel', I4, 2982, 750, 4300, { pipe: 4.0, mute: 1000, rough: .2, tick: .4, diesel: 1.1, turbo: .35, body: [[100, .9], [290, .5]], horn: [360, 450], lv: 1.15 }),
   truck: E('7.7L diesel, inline 6', I6, 7684, 550, 2900, { pipe: 3.0, mute: 1300, rough: .22, tick: .4, diesel: 1.5, turbo: .7, grit: .4, body: [[75, 1], [210, .7], [480, .3]], gears: 6, tune: [[311, 0], [392, .14], [466, .28], [392, .42], [523, .56]], lv: 1.35 }),
   bus: E('7.7L diesel, inline 6', I6, 7684, 580, 2800, { pipe: 4.5, mute: 1000, rough: .16, tick: .35, diesel: 1.3, turbo: .8, body: [[80, 1], [230, .6]], gears: 6, tune: [[392, 0], [311, .2], [392, .4]], lv: 1.3 }),
-  rick: E('200cc, 1 cylinder', ONE, 200, 1300, 5500, { pipe: .9, mute: 2600, rough: .3, tick: .5, body: [[330, .8], [1100, .5]], gears: 4, horn: [620], lv: .9 }),
+  rick: E('200cc two-stroke, 1 cylinder', TWO, 200, 950, 3900, { pipe: .9, mute: 2600, rough: .3, tick: .5, body: [[330, .8], [1100, .5]], gears: 4, horn: [620], lv: .9 }),
   bike: E('125cc, 1 cylinder', ONE, 124, 1500, 8500, { pipe: .8, mute: 3000, rough: .25, tick: .4, body: [[420, .7], [1500, .5]], gears: 4, horn: [680], lv: .7 }),
 };
+
+// The character of each engine, over what its recording gives:
+// pure 0..1 how much one clean note (an inline six) instead of the beat of separate cylinders; pat loudness of each cylinder in firing order, lag its timing;
+// hunt how much the idle wanders; knock [Hz, level, how much it goes away with the revs] of a diesel, or of loose tappets; up, dn how fast the revs rise and fall;
+// wh [Hz, Hz more at full boost, level] whistle of the factory turbo; spool its speed; cam [share of the revs, dB] where the second cam comes in;
+// hyb drives off on its battery; sh [shake at idle, rock when the pedal moves], in millimetres and tenths of a degree
+const BASE = { pure: 0, pat: null, lag: null, hunt: 1, knock: null, up: 1, dn: 1, wh: null, spool: 1.6, cam: null, hyb: 0, sh: [.5, .5] };
+const VIBE = {
+  alto: { pat: [1.08, .92, 1], hunt: .8, wh: [5200, 3600, .012], spool: 2.6, up: 1.1, sh: [.9, .4] },
+  mehran: { pat: [1.16, .78, 1.06], lag: [0, .03, -.02], hunt: 2.6, knock: [3100, .05, .35], up: .95, sh: [2, .8] },
+  bolan: { pat: [1.22, .74, 1.02], lag: [0, .04, -.03], hunt: 3.2, knock: [2500, .075, .3], up: .85, sh: [2.6, .9] },
+  wagonr: { pat: [1.08, .92, 1], hunt: 1, knock: [4300, .02, .4], sh: [1.3, .5] },
+  vitz: { pure: .3, pat: [1.05, .95, 1], hunt: .7, sh: [1, .4] },
+  cultus: { pat: [1.05, .95, 1.03, .97], hunt: 1.2, knock: [3900, .018, .4], sh: [.8, .5] },
+  swift: { pure: .2, hunt: .7, up: 1.15, dn: 1.1, sh: [.5, .5] },
+  corolla: { pure: .5, hunt: .5, sh: [.4, .4] }, yaris: { pure: .5, hunt: .5, sh: [.4, .4] }, grande: { pure: .6, hunt: .4, sh: [.3, .4] }, corolla09: { pure: .3, hunt: .7, sh: [.5, .5] },
+  city: { hunt: .5, up: 1.2, dn: 1.15, cam: [.66, 5], sh: [.4, .5] },
+  civic: { hunt: .5, wh: [4300, 4200, .018], spool: 2.2, up: 1.1, sh: [.4, .6] },
+  typer: { hunt: .8, up: 1.35, dn: 1.35, cam: [.56, 6], wh: [3500, 5200, .03], spool: 2, sh: [.9, 1.1] },
+  crown97: { pure: 1, hunt: .25, up: .85, dn: .8, sh: [.15, .5] }, markx: { pure: .8, hunt: .4, wh: [3400, 4800, .03], spool: 1.7, sh: [.3, .7] },
+  crown13: { pure: .6, hunt: .3, hyb: 1, sh: [.3, .3] }, camry: { pure: .5, hunt: .4, sh: [.4, .5] },
+  haval: { pure: .2, hunt: .6, wh: [3000, 3600, .022], spool: 1.5, sh: [.5, .5] }, sportage: { pure: .3, hunt: .6, sh: [.5, .5] }, tucson: { pure: .45, hunt: .5, sh: [.4, .5] }, prado: { pat: [1.06, .94, 1.04, .96], hunt: .9, up: .8, dn: .8, sh: [1, .8] },
+  supra: { pure: .75, hunt: .5, wh: [3200, 4600, .03], spool: 2.3, up: 1.2, sh: [.6, 1.1] },
+  supra4: { pure: .85, pat: [1.06, .94], hunt: 1.4, wh: [2500, 6800, .06], spool: 1.05, up: 1.15, dn: 1.1, sh: [1, 1.5] },
+  r34: { pure: .4, pat: [1.16, .84], lag: [.02, -.02], hunt: 1.6, wh: [3000, 6200, .05], spool: 1.35, up: 1.25, dn: 1.2, sh: [1.1, 1.4] },
+  p911: { pat: [1.06, .94, 1.08, .92, 1.03, .97], hunt: .8, wh: [4200, 5000, .025], spool: 2.2, up: 1.4, dn: 1.45, sh: [.9, 1] },
+  rs6: { pat: [1.12, .92, 1.1, .88, 1.06, .92, 1.12, .88], hunt: .8, wh: [3000, 4200, .025], spool: 2, up: 1.1, sh: [1, 1.2] },
+  mustang: { pat: [1.18, .9, 1.16, .74, 1.08, .86, 1.2, .8], lag: [0, .02, 0, -.02, .02, 0, -.02, 0], hunt: 2.2, up: 1.05, sh: [2.2, 2] },
+  gt3: { pat: [1.22, .88, 1.2, .68, 1.1, .82, 1.24, .74], lag: [0, .04, 0, -.04, .03, 0, -.03, 0], hunt: 3.2, up: 1.5, dn: 1.6, sh: [3, 1.8] },
+  lc300: { pure: .4, pat: [1.06, .94, 1.05, .9, 1.02, .96, 1.06, .92], hunt: .4, up: .8, dn: .75, sh: [.4, 1] },
+  fortuner: { pat: [1.06, .94, 1.04, .96], knock: [1700, .1, .75], hunt: .6, wh: [2700, 4800, .03], spool: 1.4, up: .8, dn: .7, sh: [1.6, 1] },
+  revo: { pat: [1.08, .9, 1.06, .96], knock: [1500, .13, .7], hunt: .8, wh: [2500, 5200, .04], spool: 1.4, up: .8, dn: .7, sh: [2, 1.2] },
+  hiace: { pat: [1.12, .86, 1.08, .94], knock: [1250, .17, .6], hunt: 1.2, wh: [2300, 3800, .02], spool: 1.2, up: .7, dn: .65, sh: [2.6, 1.1] },
+  truck: { pat: [1.1, .9, 1.08, .92, 1.05, .95], knock: [900, .22, .55], hunt: 1, wh: [1700, 4300, .07], spool: .9, up: .45, dn: .42, sh: [3.6, 1.4] },
+  bus: { pat: [1.06, .94, 1.04, .96], knock: [1050, .15, .6], hunt: .7, wh: [1500, 3600, .06], spool: .8, up: .42, dn: .4, sh: [2.8, 1.1] },
+  rick: { knock: [2700, .06, .3], hunt: 3, up: 1.1, dn: 1.2, sh: [3.4, 1] }, bike: { knock: [3800, .035, .3], hunt: 2.2, up: 1.5, dn: 1.5, sh: [1.2, .4] },
+};
+export const vibe = (id, stage = 0) => fitted(id, stage).v;
 
 const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 export const RATE = 24000;
@@ -79,7 +117,7 @@ export const steps = id => { const e = ENGINES[id]; return [e.idle, e.idle + (e.
 // gearbox: engine speed from road speed, pedal and gear. In manual the driver picks the gear, and pull() says how well the engine pulls in it.
 const torque = x => x > 1 ? 0 : x < .12 ? .45 : Math.min(1, .5 + 1.35 * x - 1.05 * x * x + .12);
 export class Gearbox {
-  constructor(id, vmax, stage = 0, set = {}) { this.id = id; const e0 = fitted(id, stage).e; this.e = set.n ? { ...e0, gears: set.n, box: e0.box === 'cvt' ? 'auto' : e0.box } : e0; const n = this.n = this.e.box === 'cvt' ? 6 : this.e.gears, first = Math.min(vmax * .7, Math.max(id === 'rick' ? 4 : Math.min(8.5, vmax * .5), vmax * (n > 6 ? .15 : n < 4 ? .3 : .19)) * (set.f || 1)); this.top = Array.from({ length: n }, (_, i) => first * Math.pow(vmax * 1.03 / first, Math.pow(i / (n - 1), .86))); this.vmax = vmax; this.g = 1; this.rpm = this.e.idle; this.wait = 0; this.cut = 0; this.shifted = 0; this.manual = false; }
+  constructor(id, vmax, stage = 0, set = {}) { this.id = id; const e0 = fitted(id, stage).e; this.v = fitted(id, stage).v; this.off = 0; this.e = set.n ? { ...e0, gears: set.n, box: e0.box === 'cvt' ? 'auto' : e0.box } : e0; const n = this.n = this.e.box === 'cvt' ? 6 : this.e.gears, first = Math.min(vmax * .7, Math.max(id === 'rick' ? 4 : Math.min(8.5, vmax * .5), vmax * (n > 6 ? .15 : n < 4 ? .3 : .19)) * (set.f || 1)); this.top = Array.from({ length: n }, (_, i) => first * Math.pow(vmax * 1.03 / first, Math.pow(i / (n - 1), .86))); this.vmax = vmax; this.g = 1; this.rpm = this.e.idle; this.wait = 0; this.cut = 0; this.shifted = 0; this.manual = false; }
   // +1 / -1; false when the box refuses
   shift(d, v) { const g = this.g + d; if (g < 1 || g > this.n) return false; if (d < 0 && v > this.top[g - 1] * 1.03) return false; this.g = g; this.cut = (this.e.gears > 6 ? .08 : .16) * this.quick; this.shifted = 1; return true; }
   pull(v) { if (!this.manual) return 1; const f = g => torque(v / this.top[g - 1]) / this.top[g - 1]; let best = 0; for (let g = 1; g <= this.n; g++) best = Math.max(best, f(g)); const slow = Math.min(1, .16 + v / this.top[this.g - 1] * 2.6); return this.cut > 0 ? 0 : best ? f(this.g) / best * (this.g > 1 ? slow : 1) : 0; }
@@ -96,8 +134,8 @@ export class Gearbox {
       // off the pedal, a modern box lets the engine drop into its long cruising gear
       const long = (e.box === 'cvt' || e.gears > 5) && this.g > 2 && thr < .3 ? .7 : 1; this.od += (long - this.od) * Math.min(1, dt * (long < 1 ? 1.1 : 6)); want = at(this.g) * this.od; if (this.g === 1) want = Math.max(want, lim((e.box === 'cvt' ? .38 : .3) * thr));
     }
-    if (neutral) want = e.idle + (e.red - e.idle) * thr * .8; want = Math.min(e.red, Math.max(e.idle, want)); const rate = (this.manual ? 14 : want > this.rpm ? 5.5 : 7) * dt; this.rpm += (want - this.rpm) * Math.min(1, rate); this.load += ((this.cut > 0 ? 0 : thr) - (this.load ||= 0)) * Math.min(1, dt * 9); // what is heard while a gear goes in: an automatic hardly lets go, a clutch lets go for a moment, and the engine never falls silent
-    this.heard += ((this.cut > 0 && thr > .15 ? thr * (e.box === 'man' ? .5 : .8) : thr) - this.heard) * Math.min(1, dt * 13); return this.rpm;
+    if (neutral) want = e.idle + (e.red - e.idle) * thr * .8; want = Math.min(e.red, Math.max(e.idle, want)); const rate = (this.manual ? 14 : want > this.rpm ? 5.5 : 7) * (want > this.rpm ? this.v.up : this.v.dn) * dt; this.rpm += (want - this.rpm) * Math.min(1, rate); this.load += ((this.cut > 0 ? 0 : thr) - (this.load ||= 0)) * Math.min(1, dt * 9); // what is heard while a gear goes in: an automatic hardly lets go, a clutch lets go for a moment, and the engine never falls silent
+    this.heard += ((this.cut > 0 && thr > .15 ? thr * (e.box === 'man' ? .5 : .8) : thr) - this.heard) * Math.min(1, dt * 13); if (this.v.hyb) { this.ev = neutral || thr > .5 || v > 13 && thr > .12 || v > 24 ? 1.6 : (this.ev || 0) - dt; this.off = this.ev > 0 ? 0 : 1; } return this.rpm;
   }
   load = 0; od = 1; heard = 0; quick = 1;
 }
@@ -136,50 +174,50 @@ class Loops {
 // Per vehicle: [recording, size of the sound (over 1 = smaller engine), drive under load, loudness, dB at each of BAND]
 const BAND = [70, 150, 380, 900, 2000, 4200];
 const REAL = {
-  alto: ['inside', 1.16, .5, 1.67, [4, 1.5, -5.6, -4, -4.4, -0.7]],
-  mehran: ['three', 1.12, .7, 1.65, [-6, -5, -5.2, 5.3, 11.9, 12]],
-  bolan: ['three', 1.02, 1.1, 1.52, [-6, -5, -5.6, 7.4, 12, 12]],
-  wagonr: ['three', .97, .3, 1.91, [-6, -5, -6, 8.9, 12, 12]],
-  vitz: ['inside', 1.03, .2, 1.72, [4, -4, -2.3, -5.6, -3.3, -4.7]],
-  cultus: ['civic', 1.08, .4, 1.76, [0.3, -5, 3.2, -4, 1.7, -1.7]],
-  swift: ['camry', 1.12, .4, 1.84, [4, 5.9, -3.7, -7, -7, -6.6]],
-  city: ['civic', .99, .6, 1.81, [3, -4.4, 2, -4.5, 1.6, 0.6]],
-  corolla: ['omega', 1.06, .3, 1.57, [4, -5, 6.8, 6.5, -2.9, -0.4]],
-  grande: ['camry', .98, .3, 1.74, [4, 5, -3.2, -7, -7, -7]],
-  yaris: ['camry', 1.05, .3, 1.93, [4, 4.4, -3.6, -6.5, -7, -5.9]],
-  corolla09: ['camry', 1.02, .35, 1.78, [4, 4.6, -3, -7, -7, -6.4]],
-  crown97: ['six', .96, .35, 1.16, [4, 6, -6, -7, 7, 7]],
-  crown13: ['camry', .92, .25, 1.66, [4, 4, -4.5, -7, -7, -7]],
-  camry: ['camry', .9, .4, 1.80, [4, 4.3, -3.7, -7, -7, -7]],
-  civic: ['merc', 1.02, .8, 1.02, [4, 4.2, 2.7, 6.9, 0.5, -7]],
-  typer: ['merc', .95, 2, 1.00, [1.2, 0.2, 7, 9, 0.3, -7]],
-  haval: ['omega', .9, .5, 1.65, [1.4, -5, 7.4, 4.9, -2.2, -1]],
-  sportage: ['omega', .95, .3, 1.69, [3.6, -5, 4.5, 6, -2.6, -1.4]],
-  tucson: ['omega', 1, .3, 1.69, [4, -5, 3.3, 6.6, -3.2, -2]],
-  prado: ['camry', .84, .4, 1.58, [4, 0.3, 0, -7, -6.2, -7]],
-  markx: ['six', 1.03, .8, 1.19, [4, 6, -6, -6, 10.9, 12]],
-  supra: ['six', .97, 1.6, 1.42, [-2.9, 6, -6, -4.6, 12, 12]],
-  supra4: ['six', .93, 2.4, 1.42, [-2.2, 5.8, -6, -4, 12, 12]],
-  r34: ['six', 1.05, 2.4, 1.29, [4, 6, -6, -2, 9.9, 12]],
-  p911: ['six', 1.12, 2, 1.48, [-0.3, 4.3, -6, -6.8, 9, 12]],
-  lc300: ['v8', .92, .5, 1.35, [4, 6, -6, 1.3, 0.3, -5.3]],
-  rs6: ['v8', .97, 1.6, 1.48, [4, 6, -6, 0.6, -0.1, -3.2]],
-  mustang: ['v8', .9, 2.2, 1.42, [4, 6, -6, 1, -0.5, -4]],
-  gt3: ['v8', 1.1, 3, 1.40, [4, 6, -6, 2.1, 1.8, -0.4]],
-  fortuner: ['diesel', 1.02, .6, 1.64, [-0.5, -5, 1, 1, 3.7, 8]],
-  revo: ['diesel', .96, .9, 1.64, [-0.9, -5, 1.1, 0.8, 4, 7.7]],
-  hiace: ['diesel', .9, .8, 1.68, [-1.8, -5, 0.8, 0.3, 4.2, 7.2]],
-  truck: ['heavy', .9, 1.4, 1.33, [2.6, 0.7, 5.8, -1.5, -3.4, -7]],
-  bus: ['heavy', 1, .9, 1.36, [2, -0.5, 7.1, -1.6, -3.4, -7]],
-  rick: ['single', 1.05, 1.6, 1.34, [-6, -4.8, 3.6, 10.7, 4.6, 5.2]],
-  bike: ['single', 1.3, .9, 0.84, [4, -5, 4.1, 11, 6.5, 3.8]],
+  alto: ['inside', 1.16, .5, 1.90, [8.3, -1.3, -5.5, -3.4, -3.9, 0.1]],
+  mehran: ['three', 1.12, .7, 1.72, [-11, -9.5, -3.4, 8.1, 13, 10.1]],
+  bolan: ['three', 1.02, 1.1, 1.59, [-6.9, -6.2, -5.5, 8.6, 11.6, 12.8]],
+  wagonr: ['three', .97, .3, 2.06, [-7.5, -4.5, -5.2, 7.9, 11.6, 12.2]],
+  vitz: ['inside', 1.03, .2, 2.17, [13, -2.2, -4.6, -7, -3.7, -5.4]],
+  cultus: ['civic', 1.08, .4, 1.97, [-0.3, -6.7, 3, -2.8, 2.4, -1]],
+  swift: ['camry', 1.12, .4, 2.19, [7.5, 4.3, -3.2, -6.6, -7.6, -7.4]],
+  city: ['civic', .99, .6, 1.74, [0.4, -9.7, 4.6, -4.8, 1.5, 2.9]],
+  corolla: ['omega', 1.06, .3, 1.69, [11.4, -7.3, 6.3, 4.6, -1, 2.8]],
+  grande: ['camry', .98, .3, 1.88, [13, 5.6, -4.6, -8.7, -10, -9.2]],
+  yaris: ['camry', 1.05, .3, 1.96, [10.3, 4.5, -3.5, -7, -8.3, -6.8]],
+  corolla09: ['camry', 1.02, .35, 2.02, [10.1, 4.6, -3.4, -7, -7.6, -7.1]],
+  crown97: ['jz', 0.92, .35, 1.18, [13, 13, -3.2, -4.5, -9.6, -11]],
+  crown13: ['camry', .92, .25, 1.86, [13, 5.2, -4.9, -8.2, -8.5, -8.3]],
+  camry: ['camry', .9, .4, 2.01, [13, 4.5, -4.3, -7.6, -7.5, -8]],
+  civic: ['tfsi', 1.06, .8, 1.60, [-10.2, 2.9, 3.3, -1, -4.2, -2.7]],
+  typer: ['cos', 1, 2, 1.34, [6.2, -1.6, -1.3, 1.6, 0.6, 3.3]],
+  haval: ['tfsi', 0.92, .5, 1.42, [-2.2, 4.8, 1.9, -2.9, -3.2, -2.6]],
+  sportage: ['omega', .95, .3, 1.98, [8.1, -7.4, 4.6, 5.3, -2.1, 1.6]],
+  tucson: ['omega', 1, .3, 1.81, [6.4, -6.6, 4, 5.4, -3.1, -1]],
+  prado: ['camry', .84, .4, 2.27, [13, -2, -1, -8.3, -6.5, -6.5]],
+  markx: ['six', 1.05, .8, 1.73, [-1.9, 5.9, -0.2, -2.5, -1.9, 2.8]],
+  supra: ['six', 0.95, 1.6, 2.56, [-5.4, 3.3, -0.5, -1.6, -1.9, 7.1]],
+  supra4: ['jz', 1, 2.4, 1.52, [4, 7.1, -0.9, 0.1, -2.6, -1.5]],
+  r34: ['sky', 1.03, 2.4, 1.92, [-11, -3.9, -5.2, 7.4, 6, 11.9]],
+  p911: ['flat6', 1.12, 2, 1.75, [0.5, 3.5, -9.3, 1.4, 9.6, 11.4]],
+  lc300: ['v8', .92, .5, 1.91, [13, 8.7, -8.5, 0.9, -1, -6.2]],
+  rs6: ['bav', .97, 1.6, 2.52, [4.9, 3.5, -9.3, 0.5, 5.2, 6.8]],
+  mustang: ['muscle', .9, 2.2, 2.47, [11.7, 5.4, -8.2, 1.4, -0.7, -3.8]],
+  gt3: ['charger', 1.1, 3, 2.60, [6.1, 0.4, -10.5, 6, 8.3, 6.6]],
+  fortuner: ['hilux', 1.03, .6, 1.72, [13, -1.8, 1, 0.6, -5, -5]],
+  revo: ['hilux', 0.97, .9, 1.78, [13, -2.9, 2.7, -0.5, -4.6, -4.9]],
+  hiace: ['van', 0.93, .8, 1.33, [13, -0.2, 0.4, -1.5, -4.1, -5.5]],
+  truck: ['heavy', .9, 1.4, 2.11, [7.1, -2.2, 6.1, -2, -1.8, -7.7]],
+  bus: ['heavy', 1, .9, 1.87, [5.5, -0.4, 7, -2.2, -3.2, -8.4]],
+  rick: ['rick', 1.05, 1.6, 1.17, [10.2, -2.6, 2.4, -2.4, -2.8, 1.6]],
+  bike: ['bike', 1.05, .9, 1.37, [-4.5, -10.1, -0.7, 5.9, 5.9, 3.8]],
 };
 // A better engine sounds like a better engine. Per vehicle, the engine that goes in at stage 1, 2 and 3 ('' = its own engine, tuned harder)
 const SMALL = ['city', 'typer', 'supra4'], FOUR = ['civic', 'typer', 'supra4'], SWAP = { alto: SMALL, mehran: SMALL, bolan: SMALL, wagonr: SMALL, vitz: SMALL, cultus: FOUR, swift: FOUR, city: FOUR, corolla: FOUR, grande: FOUR, corolla09: FOUR, crown13: FOUR, yaris: FOUR, camry: FOUR, haval: FOUR, sportage: FOUR, tucson: FOUR, civic: ['', 'typer', 'supra4'], typer: ['', 'r34', 'supra4'], prado: ['civic', 'lc300', 'mustang'], fortuner: ['', 'lc300', 'mustang'], revo: ['', 'lc300', 'mustang'], hiace: ['', 'lc300', 'rs6'], lc300: ['', 'rs6', 'mustang'] };
 const fits = new Map(); export function fitted(id, k = 0) { // the engine under the bonnet: its data, its recording and its name
   const key = id + k; let q = fits.get(key); if (q) return q; const own = ENGINES[id], far = k > 3, d = far ? DONORS[k - 4] : k ? SWAP[id]?.[k - 1] || id : id, D = ENGINES[d], R = REAL[d], self = d === id, up = self ? far ? 0 : k : far ? .5 : k * .4;
   const e = self && !k ? own : { ...D, box: own.box, gears: own.gears, horn: own.horn, tune: own.tune, n: self ? own.n + ['', ', tuned', ', big cams', ', race engine'][k] : D.n, rough: D.rough + (self && !far ? .05 * k : 0), pop: Math.min(1, (D.pop || 0) + (own.diesel && self || D.diesel ? 0 : far ? .15 : .14 * k)) };
-  q = { key, e, d, name: e.n, r: [R[0], R[1] * [1, .97, .92, .87][self && !far ? k : 0], R[2] + up * .9, R[3] * (k ? self ? 1 + .06 * (far ? 0 : k) : far ? 1.12 : (own.diesel ? 1.42 : d === 'city' ? 1.4 : 1.1) + .05 * k : 1), R[4].map((g, i) => Math.max(-9, Math.min(13, g + up * [1.6, 1.4, .3, .7, 1.1, 1.1][i])))] }; fits.set(key, q); return q;
+  const v = { ...BASE, ...VIBE[d], ...(self && !k ? {} : { hyb: 0 }) }; q = { key, e, d, v, name: e.n, r: [R[0], R[1] * [1, .97, .92, .87][self && !far ? k : 0], R[2] + up * .9, R[3] * (k ? self ? 1 + .06 * (far ? 0 : k) : far ? 1.12 : (own.diesel ? 1.42 : d === 'city' ? 1.4 : 1.1) + .05 * k : 1), R[4].map((g, i) => Math.max(-9, Math.min(13, g + up * [1.6, 1.4, .3, .7, 1.1, 1.1][i])))] }; fits.set(key, q); return q;
 }
 const reels = new Map(); function reel(c, f) {
   let p = reels.get(f); if (p) return p; p = (async () => {
@@ -206,25 +244,28 @@ const rooms = new WeakMap(); function room(c) {
 export class Engine {
   constructor(c, out, id, stage = 0) {
     const fit = fitted(id, stage); this.key = fit.key; this.c = c; this.id = id; const e = this.e = fit.e, [fam, size, drive, vol, tone] = fit.r; this.drive = drive; this.vol = vol; this.boost = 0; this.ph = 0; this.f = e.idle / 120 * e.f.length;
-    const eq = (type, f, g, q = .7) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.gain.value = g; b.Q.value = q; return b; };
-    this.out = c.createGain(); this.out.gain.value = 0; this.pre = c.createGain(); const sh = c.createWaveShaper(); sh.curve = CURVE; sh.oversample = '2x'; this.post = c.createGain(); const cap = this.cap = c.createWaveShaper(); cap.curve = CAP; this.lp = eq('lowpass', 1200, 0, .5); this.pull = eq('peaking', 240, 0, .8);
-    this.pre.gain.value = .25; this.post.gain.value = 2; const line = [eq('highpass', 34, 0), ...BAND.map((f, i) => eq(i < 5 ? 'peaking' : 'highshelf', f, tone[i], 1)), this.pre, sh, this.post, this.pull, this.lp, this.out, cap]; for (let i = 1; i < line.length; i++) line[i - 1].connect(line[i]);
+    const v = this.v = fit.v; this.run = 1; const eq = (type, f, g, q = .7) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.gain.value = g; b.Q.value = q; return b; };
+    this.out = c.createGain(); this.out.gain.value = 0; this.pre = c.createGain(); const sh = c.createWaveShaper(); sh.curve = CURVE; sh.oversample = '2x'; this.post = c.createGain(); const cap = this.cap = c.createWaveShaper(); cap.curve = CAP; this.lp = eq('lowpass', 1200, 0, .5); this.pull = eq('peaking', 240, 0, .8); this.cam = eq('peaking', 1250, 0, .7);
+    this.pre.gain.value = .25; this.post.gain.value = 2; const line = [eq('highpass', 34, 0), ...BAND.map((f, i) => eq(i < 5 ? 'peaking' : 'highshelf', f, tone[i], 1)), this.pre, sh, this.post, this.pull, this.cam, this.lp, this.out, cap]; for (let i = 1; i < line.length; i++) line[i - 1].connect(line[i]);
     const dry = this.dry = c.createGain(), wet = this.wet = c.createGain(), air = c.createConvolver(); air.normalize = false; air.buffer = room(c); dry.gain.value = .74; wet.gain.value = .27; // a changed silencer: more of everything the factory one holds back
     this.pg = c.createGain(); this.pd = c.createWaveShaper(); this.pl = eq('peaking', 170, 0, .9); this.ph1 = eq('highshelf', 1300, 0); cap.connect(this.pl).connect(this.ph1).connect(this.pd).connect(this.pg); this.pg.connect(dry).connect(out); this.pg.connect(air).connect(wet).connect(out); this.pipe(Engine.level, Engine.valve);
-    Promise.all([player(c), reel(c, fam)]).then(([p, bank]) => { if (this.dead) return p.end(); this.p = p; p.tell({ bank, N: e.f.length, s: size, rough: .02 + e.rough * .3, f: this.f, now: 1 }); p.node.connect(line[0]); this.ok = 1; }).catch(() => { if (!this.dead) { this.spare = new Loops(c, out, fit.d); this.ok = 1; } });
+    const sing = type => { const o = c.createOscillator(), g = c.createGain(); o.type = type; g.gain.value = 0; o.connect(g).connect(out); o.start(); return { o, g }; }; this.sings = []; if (v.wh) this.sings.push(this.wh = sing('sine')); if (v.hyb) this.sings.push(this.mo = sing('sine'), this.mo2 = sing('triangle')); this.own = 1;
+    Promise.all([player(c), reel(c, fam)]).then(([p, bank]) => { if (this.dead) return p.end(); this.p = p; p.tell({ bank, N: e.f.length, s: size, rough: .02 + e.rough * .3, pat: v.pat, lag: v.lag, pure: v.pure, knock: v.knock, top: e.red / 120 * e.f.length, l: 0, f: this.f, now: 1 }); p.node.connect(line[0]); this.ok = 1; }).catch(() => { if (!this.dead) { this.spare = new Loops(c, out, fit.d); this.ok = 1; } });
   }
   // a silencer: [open, dB down low, dB up high, loudness, grit]. valve = shut until the pedal is well down
   pipe(q, valve) { if (!this.pg) return; q ||= [1, 0, -1.5, .92, 1]; this.q = q; this.valve = valve; this.open = q[0]; this.pl.gain.value = q[1]; this.ph1.gain.value = q[2]; this.pg.gain.value = q[3]; const d = q[4]; this.pd.curve = d > 1 ? Float32Array.from({ length: 1025 }, (_, i) => { const v = (i / 512 - 1) * d; return Math.tanh(v) * .92 / Math.tanh(d); }) : null; }
-  set(rpm, load, gain, dt = .03) {
+  set(rpm, load, gain, dt = .03, off = 0, v = 0) {
     if (this.spare) { this.spare.set(rpm, load, gain, dt); this.boost = this.spare.boost; return; }
-    const t = this.c.currentTime, e = this.e, r = Math.max(0, (rpm - e.idle) / (e.red - e.idle)); this.ph += dt; const wob = 1 + (1 - Math.min(1, r * 6)) * .012 * (Math.sin(this.ph * 7.3) + Math.sin(this.ph * 17.1) * .6);
-    this.f = rpm / 120 * e.f.length * wob; this.p?.tell({ f: this.f });
+    const t = this.c.currentTime, e = this.e, r = Math.max(0, (rpm - e.idle) / (e.red - e.idle)), V = this.v; this.ph += dt; const wob = 1 + (1 - Math.min(1, r * 6)) * .011 * V.hunt * (Math.sin(this.ph * 7.3) * .6 + Math.sin(this.ph * 17.1) * .5 + Math.sin(this.ph * 2.9) * .7);
+    this.f = rpm / 120 * e.f.length * wob; this.p?.tell({ f: this.f, l: load }); if (V.cam) this.cam.gain.setTargetAtTime(V.cam[1] * Math.min(1, Math.max(0, (r - V.cam[0]) * 14)) * (.35 + .65 * load), t, .04);
+    this.run += ((off ? 0 : 1) - this.run) * Math.min(1, dt * (off ? 5 : 9));
     const k = 1 + this.drive * load * (.45 + .55 * r); this.pre.gain.setTargetAtTime(.25 * k, t, .03); this.post.gain.setTargetAtTime(2 / k ** .72, t, .03); this.pull.gain.setTargetAtTime(4 * load - 1.5, t, .05); this.lp.frequency.setTargetAtTime(Math.min(15000, (1250 + 1650 * r) * (1 + load * (3.5 + 5 * r)) * (this.open || 1)), t, .05);
     if (this.valve) { const k = this.vk = (this.vk || 0) + ((load > .55 || r > .7 ? 1 : 0) - (this.vk || 0)) * Math.min(1, dt * 7), q = this.q; this.open = .8 + (q[0] - .8) * k; this.pl.gain.setTargetAtTime(q[1] * k, t, .04); this.ph1.gain.setTargetAtTime(-5 + (q[2] + 5) * k, t, .04); }
-    this.boost += (load * Math.min(1, r * 1.7) - this.boost) * Math.min(1, dt * (load > .3 ? 1.6 : 6));
-    this.out.gain.setTargetAtTime(this.ok ? gain * this.vol * (.5 + .36 * r + load * (.26 + .36 * r)) : 0, t, .05);
+    this.boost += (load * Math.min(1, r * 1.7) - this.boost) * Math.min(1, dt * (load > .3 ? V.spool : 6)); if (this.wh) { const b = this.boost; this.wh.o.frequency.setTargetAtTime(V.wh[0] + V.wh[1] * b * (.7 + .3 * r), t, .06); this.wh.g.gain.setTargetAtTime(this.own * V.wh[2] * b * b * gain * 1.4, t, .06); }
+    if (this.mo) { const q = gain * Math.min(1, v / 3) * (.35 + .65 * load) * (1 - .6 * this.run); this.mo.o.frequency.setTargetAtTime(180 + v * 62, t, .05); this.mo2.o.frequency.setTargetAtTime(90 + v * 23, t, .05); this.mo.g.gain.setTargetAtTime(q * .035, t, .08); this.mo2.g.gain.setTargetAtTime(q * .03, t, .08); }
+    this.out.gain.setTargetAtTime(this.ok ? this.run * gain * this.vol * (.5 * (1 + .2 * V.sh[0] * Math.max(0, 1 - r * 4)) + .36 * r + load * (.26 + .36 * r)) : 0, t, .05);
   }
-  stop() { this.dead = 1; this.spare?.stop(); const t = this.c.currentTime; this.out.gain.setTargetAtTime(0, t, .04); setTimeout(() => { this.p?.end(); this.cap.disconnect(); this.dry.disconnect(); this.wet.disconnect(); }, 500); }
+  stop() { this.dead = 1; this.spare?.stop(); const t = this.c.currentTime; for (const q of this.sings) { q.g.gain.setTargetAtTime(0, t, .04); q.o.stop(t + .4); } this.out.gain.setTargetAtTime(0, t, .04); setTimeout(() => { this.p?.end(); this.cap.disconnect(); this.dry.disconnect(); this.wet.disconnect(); }, 500); }
 }
 
 // a passing vehicle: one recording, bent by its speed towards or away from us
