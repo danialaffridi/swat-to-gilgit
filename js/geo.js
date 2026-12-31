@@ -453,9 +453,9 @@ function houses(g, B, x0, y0, lod, dens) {
       GL = 0;
       // who is here: the shopkeeper, guests at the tables, men who look or talk. [x, height, z, where he looks, what he does, a number of his own]
       { const o0 = mid(e, 0, 0), o1 = mid(e, 0, 1), oa = Math.atan2(o1[1] - o0[1], o1[0] - o0[0]), who = (s, o, a, w, i) => { const m = at(s, o); men.push(m[0], Z, -m[1], oa + a, w, rnd(70 + i)); };
-        if (S === 25) { for (const s of cw > 3 ? [.75, cw - .8] : [cw * .5]) { if (rnd(s * 9 + 60) > .3) who(s - .2, .85 - .5, .1, 1, 1 + s); if (rnd(s * 9 + 61) > .45) who(s + .22, .85 + .5, 3.14 - .1, 1, 2 + s); if (rnd(s * 9 + 62) > .6) who(s + .28, .85 - .5, -.1, 1, 3 + s); } if (rnd(66) > .4) who(cw * .5 + .1, .02, 0, 2, 4); }
-        else if (open) { if (rnd(63) > .45) who(cw * .5, .3, (rnd(64) - .5) * .8, S === 22 && rnd(67) > .5 ? 2 : 3, 5); if (rnd(65) > .62 && plat > 1.2) { who(cw * .42, 1.45, 3.14 + (rnd(68) - .5) * .7, 3, 6); if (rnd(69) > .5) who(cw * .42 + .62, 1.5, 2.6, 4, 7); } }
-        else if (rnd(63) > .84) { who(cw * .4, .95, 1.4, 4, 8); who(cw * .4 + .85, .95, -1.6, 4, 9); } }
+        if (S === 25) { for (const s of cw > 3 ? [.75, cw - .8] : [cw * .5]) { if (rnd(s * 9 + 60) > .14) who(s - .2, .85 - .5, .1, 1, 1 + s); if (rnd(s * 9 + 61) > .24) who(s + .22, .85 + .5, 3.14 - .1, 1, 2 + s); if (rnd(s * 9 + 62) > .38) who(s + .28, .85 - .5, -.1, 1, 3 + s); } if (rnd(66) > .2) who(cw * .5 + .1, .02, 0, 2, 4); }
+        else if (open) { if (rnd(63) > .2) who(cw * .5, .3, (rnd(64) - .5) * .8, S === 22 && rnd(67) > .5 ? 2 : 3, 5); if (rnd(65) > .34 && plat > 1.2) { who(cw * .42, 1.45, 3.14 + (rnd(68) - .5) * .7, 3, 6); if (rnd(69) > .4) who(cw * .42 + .62, 1.5, 2.6, 4, 7); } else if (rnd(72) > .4 && plat > 1.2) { who(cw * .22, plat - .55, (rnd(73) - .5) * 1.6, 4, 10); if (rnd(74) > .45) who(cw * .22 + .75, plat - .5, 2.7, 4, 11); } }
+        else if (rnd(63) > .5) { who(cw * .4, .95, 1.4, 4, 8); who(cw * .4 + .85, .95, -1.6, 4, 9); } }
     };
     for (let e = 0; e < 4; e++) {
       const A = p[e], G = p[(e + 1) % 4], L = Math.hypot(A[0] - G[0], A[1] - G[1]), n = Math.max(1, Math.round(L / 3.4)), cw = L / n, isF = e === fr, l = isF ? wall : side, c = isF ? tint : stint;

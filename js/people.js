@@ -8,15 +8,17 @@ const HIPS = 0, WAIST = 1, CHEST = 2, NECK = 3, HEAD = 4;
 
 export function load(phone) {
   return wait ||= (async () => {
-    const j = await (await fetch('data/people/people.json')).json(), h = j.h, raw = atob(j.b), u8 = new Uint8Array(raw.length), P = {}; for (let i = 0; i < raw.length; i++) u8[i] = raw.charCodeAt(i); const buf = u8.buffer, o = 0;
+    const [j, low] = await Promise.all(['people', 'low'].map(async f => (await fetch(`data/people/${f}.json`)).json())), h = j.h, raw = atob(j.b), u8 = new Uint8Array(raw.length), P = {}; for (let i = 0; i < raw.length; i++) u8[i] = raw.charCodeAt(i); const buf = u8.buffer, o = 0;
     for (const [k, p] of Object.entries(h.parts)) P[k] = { n: p.n, p: p.p.map(a => new Int16Array(buf, o + a, p.n * 3)), nn: p.nn.map(a => new Int8Array(buf, o + a, p.n * 3)), uv: p.uv.map(a => new Uint16Array(buf, o + a, p.n * 2)), b: new Uint8Array(buf, o + p.b, p.n * 4), w: new Uint8Array(buf, o + p.w, p.n * 4), i: new Uint16Array(buf, o + p.i, p.t * 3), m: p.m != null ? new Uint8Array(buf, o + p.m, p.n * 3) : null };
-    const J = h.joints.map(j => V(...j)); fur(P); warm(P); P.shawl = shawl(0, 15); P.edge = shawl(15, 17); const t = await new THREE.TextureLoader().loadAsync('data/people/people.webp'); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = phone ? 2 : 8; mat = cloth(t); D = { P, J, par: h.parent, phone }; for (const f of queue.splice(0)) f(); return D;
+    const J = h.joints.map(j => V(...j)); for (const k in low) if (P[k]) P[k].lo = low[k]; fur(P); warm(P); P.shawl = shawl(0, 15); P.edge = shawl(15, 17); P.shawl.lo = thin(15, 5, 3); P.edge.lo = thin(2, 5, 2); P.head.lt = tris(P.head, low.head); const t = await new THREE.TextureLoader().loadAsync('data/people/people.webp'); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = phone ? 2 : 8; mat = cloth(t); D = { P, J, par: h.parent, phone }; for (const f of queue.splice(0)) f(); return D;
   })().catch(e => { console.warn('people', e); return null; });
 }
 export const ready = f => D ? f() : queue.push(f);
 
 // which triangles of the head carry beard, moustache or hair
-function fur(P) { const h = P.head; { const q = P.kameez, o = []; for (let k = 0; k < q.i.length; k += 3) if (!(q.m[q.i[k] * 3] && q.m[q.i[k + 1] * 3] && q.m[q.i[k + 2] * 3])) o.push(q.i[k], q.i[k + 1], q.i[k + 2]); P.under = { ...q, i: o }; P.shirt = { ...q, i: o, hem: .74 }; } P.tri = [0, 1, 2].map(k => { const o = []; for (let q = 0; q < h.i.length; q += 3) if (h.m[h.i[q] * 3 + k] + h.m[h.i[q + 1] * 3 + k] + h.m[h.i[q + 2] * 3 + k] > 120) o.push(h.i[q], h.i[q + 1], h.i[q + 2]); return o; }); }
+function fur(P) { const h = P.head; { const q = P.kameez, o = []; for (let k = 0; k < q.i.length; k += 3) if (!(q.m[q.i[k] * 3] && q.m[q.i[k + 1] * 3] && q.m[q.i[k + 2] * 3])) o.push(q.i[k], q.i[k + 1], q.i[k + 2]); const lo = []; for (let k = 0; k < q.lo.length; k += 3) if (!(q.m[q.lo[k] * 3] && q.m[q.lo[k + 1] * 3] && q.m[q.lo[k + 2] * 3])) lo.push(q.lo[k], q.lo[k + 1], q.lo[k + 2]); P.under = { ...q, i: o, lo }; P.shirt = { ...q, i: o, lo, hem: .74 }; } P.tri = tris(h, h.i); }
+const tris = (h, I) => [0, 1, 2].map(k => { const o = []; for (let q = 0; q < I.length; q += 3) if (h.m[I[q] * 3 + k] + h.m[I[q + 1] * 3 + k] + h.m[I[q + 2] * 3 + k] > 120) o.push(I[q], I[q + 1], I[q + 2]); return o; });
+const thin = (rows, a, b) => { const I = [], C = 61; for (let j = 0; j + b <= rows; j += b) for (let i = 0; i < 60; i += a) { const p = j * C + i, q = p + a, r = p + b * C, s = r + a; I.push(p, q, r, q, s, r); } return I; }; // every few columns and rows of the shawl, for men far away
 
 // a friendlier face: the corners of the mouth a little up, the inner ends of the brows down
 function warm(P) { const b = (v, c, w) => { const d = (v - c) / w; return Math.exp(-d * d); }; for (const a of P.head.p) for (let i = 0; i < a.length; i += 3) { const y = a[i + 1] / 16000, z = Math.abs(a[i + 2] / 16000), x = a[i] / 16000; if (x < .06) continue; const m = b(y, 1.562, .011) * b(z, .026, .011), n = b(y, 1.651, .013); a[i + 1] += 16000 * (.0034 * m + n * (z < .03 ? -.0034 * (1 - z / .03) : .0026 * Math.min(1, (z - .03) / .012))); a[i + 2] += Math.sign(a[i + 2]) * 16000 * .0012 * m; } }
@@ -97,7 +99,7 @@ function skeleton(o) {
 const col = c => { const k = new THREE.Color(c); return [k.r, k.g, k.b]; }, SKIN = ['#f3e2d6', '#dcc6b6', '#efdccd', '#cdb3a1', '#bfa28e', '#e6cfbd'], HAIR = ['#120e0c', '#17110e', '#b9b2a8', '#15100d'];
 class Out { constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.z = []; this.i = []; } }
 function add(o, part, B, c, k = 0, fat = 0, shell, tuck) {
-  const P = part.p[k % part.p.length], N = part.nn[k % part.nn.length], U = part.uv[k % part.uv.length], base = o.p.length / 3, idx = shell ? shell.i : part.i, map = new Int32Array(part.n).fill(-1), e = B.map(m => m.elements); let nx = base;
+  const P = part.p[k % part.p.length], N = part.nn[k % part.nn.length], U = part.uv[k % part.uv.length], base = o.p.length / 3, idx = shell ? shell.i : o.lo && part.lo || part.i, map = new Int32Array(part.n).fill(-1), e = B.map(m => m.elements); let nx = base;
   for (let q = 0; q < idx.length; q++) {
     const v = idx[q]; if (map[v] < 0) {
       map[v] = nx++; let x = P[v * 3] / 16000, y = P[v * 3 + 1] / 16000, z = P[v * 3 + 2] / 16000, a = N[v * 3] / 127, b = N[v * 3 + 1] / 127, d = N[v * 3 + 2] / 127;
@@ -118,11 +120,11 @@ function bake(out, m) {
 }
 function dress(out, m, B) {
   const P = D.P;
-  const skin = col(m.skin), kam = col(m.c || '#cfc6b0'), dark = kam.map(v => v * .96), hair = col(m.hair), f = m.face, hat = m.hat || m.cap ? m.hat || HATS[m.cap] || ['cap', m.cap] : null, fine = !D.phone, police = m.cap === '#16264d';
-  const H = face(P.head, f, m); add(out, H, B, skin); add(out, face(P.eye, f, m), B, [1, 1, 1]); add(out, P.hand, B, skin); add(out, police ? P.shirt : m.vest ? P.under : P.kameez, B, kam, 0, m.fat, 0, m.vest ? .012 : 0); add(out, P.sleeve, B, kam); add(out, P.shalwar, B, police ? col('#1d2536') : m.pant ? col(m.pant) : dark); add(out, P.shoe, B, col(m.shoe ? m.shoe : police ? '#151416' : ['#4a2f1f', '#1d1917', '#6a4428', '#2a211c'][f]));
+  const skin = col(m.skin), kam = col(m.c || '#cfc6b0'), dark = kam.map(v => v * .96), hair = col(m.hair), f = m.face, hat = m.hat || m.cap ? m.hat || HATS[m.cap] || ['cap', m.cap] : null, fine = !D.phone, low = !!out.lo, police = m.cap === '#16264d';
+  const H = face(P.head, f, m); add(out, H, B, skin); if (!low) add(out, face(P.eye, f, m), B, [1, 1, 1]); add(out, P.hand, B, skin); add(out, police ? P.shirt : m.vest ? P.under : P.kameez, B, kam, 0, m.fat, 0, m.vest ? .012 : 0); add(out, P.sleeve, B, kam); add(out, P.shalwar, B, police ? col('#1d2536') : m.pant ? col(m.pant) : dark); add(out, P.shoe, B, col(m.shoe ? m.shoe : police ? '#151416' : ['#4a2f1f', '#1d1917', '#6a4428', '#2a211c'][f]));
   if (m.shawl) { const w = col(m.shawl); add(out, P.shawl, B, w); add(out, P.edge, B, w.map((v, i) => v * [.42, .36, .34][i])); }
   if (m.vest) { const hi = HI.has(m.vest); add(out, hi ? P.hivis : P.vest, B, col(m.vest), 0, m.fat * 1.05); } if (hat) add(out, P[hat[0]], B, col(hat[1]));
-  const sh = (k, n, len, drop, d) => { for (let j = 0; j < n; j++) add(out, H, B, hair, 0, 0, { i: P.tri[k], k, f: j / (n - 1), len, drop, d }); };
+  const sh = (k, n, len, drop, d) => { if (low) n = 2; for (let j = 0; j < n; j++) add(out, H, B, hair, 0, 0, { i: low ? P.head.lt[k] : P.tri[k], k, f: low ? j * .6 : j / (n - 1), len, drop, d: low ? 1.3 : d }); };
   if (m.beard) sh(0, fine ? [0, 5, 6, 8][m.beard] : 4, [0, .007, .013, .021][m.beard], [0, .001, .016, .052][m.beard], .95); if (m.mou) sh(1, fine ? 4 : 3, .0065, .002, .95); if (!hat) sh(2, fine ? 6 : 4, .016, 0, .97); return out;
 }
 // the words for a man of the bazaar: w = 1 sits, 2 works, 3 stands, 4 talks; r = his own number
@@ -137,7 +139,7 @@ export function crowd(parent, list, shift = V(0, 0, 0)) {
 
 // one man who moves: the graphics card bends him, pose(o) sets the skeleton (step = where he is in his stride, arm, amp, run)
 export function person(m) {
-  const o = new Out(); o.b = []; o.w = []; dress(o, m, Array.from({ length: 17 }, M4)); const g = geometry(o); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(o.b, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(o.w, 4));
+  const body = lo => { const o = new Out(); o.lo = lo; o.b = []; o.w = []; dress(o, m, Array.from({ length: 17 }, M4)); const g = geometry(o); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(o.b, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(o.w, 4)); return g; }, G = [m.lod ? null : body(), m.lod ? body(1) : null], g = G[m.lod ? 1 : 0];
   const bones = Array.from({ length: 17 }, () => { const b = new THREE.Bone(); b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; }), q = new THREE.SkinnedMesh(g, mat); q.bindMode = 'detached'; q.bind(new THREE.Skeleton(bones, bones.map(M4)), M4()); q.frustumCulled = false; q.castShadow = q.receiveShadow = true; q.scale.setScalar(m.tall || 1);
-  const pose = s => { skeleton({ ...m, pose: 'stand', ...s }).forEach((b, i) => bones[i].matrixWorld.copy(b)); }; pose({}); return { q, pose, free() { q.removeFromParent(); g.dispose(); q.skeleton.dispose(); } };
+  const pose = s => { skeleton({ ...m, pose: 'stand', ...s }).forEach((b, i) => bones[i].matrixWorld.copy(b)); }; pose({}); return { q, pose, far(f) { f = f ? 1 : 0; G[f] ||= body(f); if (q.geometry !== G[f]) q.geometry = G[f]; }, free() { q.removeFromParent(); for (const g of G) g?.dispose(); q.skeleton.dispose(); } };
 }

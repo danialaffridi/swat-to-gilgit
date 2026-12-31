@@ -22,7 +22,7 @@ function patch(s, k) { const v = D ? D.h[k].piv : Array(13).fill(0); s.uniforms.
 // patches of a second colour: how big, how much, which colour, and how far forward they go
 const SPOTS = { cow1: [2.7, .555, '#241d1a', .95], goat1: [5.2, .57, '#604634', .2], horse1: [9, .56, '#a9a39a', .5] };
 export function hide(k, i = 0) {
-  const id = k + i, sp = SPOTS[id]; if (mats[id]) return mats[id]; const m = mats[id] = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .86, envMapIntensity: .7 }), big = KINDS[k].r > .8 ? 1 : 1.7, wool = k === 'sheep' ? 1 : k === 'yak' ? .8 : k === 'goat' ? .45 : 0;
+  const id = k + i, sp = SPOTS[id]; if (mats[id]) return mats[id]; const m = mats[id] = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .86, envMapIntensity: .7 }), big = KINDS[k].r > .8 ? 1 : 1.7, wool = k === 'sheep' ? 1 : k === 'yak' ? .8 : k === 'goat' || k === 'markhor' ? .45 : 0;
   m.onBeforeCompile = s => { patch(s, k); s.uniforms.s1 = { value: new THREE.Vector3(...(sp ? [sp[0], sp[1], sp[3]] : [1, 9, 0])) }; s.uniforms.s2 = { value: new THREE.Color(sp ? sp[2] : '#000') }; s.uniforms.fr = { value: new THREE.Vector2(big, wool) };
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vP; varying float vG; uniform vec2 fr; uniform vec3 s1, s2; float h3(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
@@ -46,11 +46,13 @@ export const KINDS = { // n = how many cross together, r = half length for hits,
   yak: { n: 5, r: 1.2, v: .55, t: 'Yaks', o: [0, 1] },
   donkey: { n: 3, r: .9, v: .9, t: 'Donkeys', o: [0] },
   horse: { n: 3, r: 1.2, v: 1, t: 'Horses', o: [0, 1] },
-  dog: { n: 1, r: .4, v: 1, t: 'Dog', o: [0] } };
+  dog: { n: 1, r: .4, v: 1, t: 'Dog', o: [0] },
+  markhor: { n: 3, r: .8, v: .9, t: 'Markhor', o: [0] },
+  markhorf: { n: 4, r: .6, v: .9, t: 'Markhor', o: [0] } };
 // a few animals standing still in one place, for meadows and yards
 export function grazing(k, i, list) { const g = geoOf(k, i).clone(); g.setAttribute('gait', new THREE.InstancedBufferAttribute(Float32Array.from({ length: list.length * 2 }, (_, n) => n % 2 ? n * 2.3 : 0), 2)); const im = new THREE.InstancedMesh(g, hide(k, i), list.length); im.customDepthMaterial = hide(k, i).userData.depth; const m = new THREE.Matrix4(), q = new THREE.Quaternion(), U = new THREE.Vector3(0, 1, 0); list.forEach(([x, y, z, a, s = 1], n) => im.setMatrixAt(n, m.compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(U, a), new THREE.Vector3(s, s, s)))); im.castShadow = true; im.frustumCulled = false; return im; }
 
-const MAX = 14, CELL = 170;
+const MAX = 14, CELL = 125;
 export class Herd {
   constructor(scene, d) { this.scene = scene; this.d = d; this.on = null; this.seen = new Set(); this.sets = {}; this.boys = ['#cdbf9f', '#8fa08c', '#7d93a8'].map((c, i) => { const m = new Mold(); man(m, 0, 0, 0, 0, { c, cap: i % 2 ? '#f2f0e6' : 'pakol', vest: i ? '#3a3f44' : '#4a3526', beard: i === 0 }); m.add(new THREE.CylinderGeometry(.018, .02, 1.5, 6), '#6b4c30', .22, .75, .3); const q = m.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 })); q.visible = false; scene.add(q); return q; }); this.boy = this.boys[0]; }
   set(k, i) { const id = k + i; let s = this.sets[id]; if (!s) { const g = geoOf(k, i).clone(), a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 2), 2); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('gait', a); s = this.sets[id] = new THREE.InstancedMesh(g, hide(k, i), MAX); s.customDepthMaterial = hide(k, i).userData.depth; s.receiveShadow = true; s.frustumCulled = false; s.castShadow = true; s.gait = a; this.scene.add(s); } return s; }
@@ -58,11 +60,11 @@ export class Herd {
   clear() { this.on = null; this.seen.clear(); this.hideAll(); }
   list() { return this.on ? this.on.filter(s => Math.abs(s.lat) < 5) : []; }
   // which animals live along this part of the road
-  kind(i, z, h) { const G = this.d.G(), t = G.rt[i], L = i >= G.main ? z > 2500 ? ['yak', 'goat', 'horse', 'yak'] : ['goat', 'donkey'] : t === T_MW || t === T_CITY || i > 53500 ? null : i < 14600 ? ['cow', 'buffalo', 'goat', 'donkey', 'cow'] : i < 21000 ? ['goat', 'cow', 'sheep', 'donkey'] : ['goat', 'sheep', 'cow', 'goat', 'donkey', 'yak']; return L && L[h * L.length | 0]; }
+  kind(i, z, h) { const G = this.d.G(), t = G.rt[i], L = i >= G.main ? z > 2500 ? ['yak', 'goat', 'horse', 'yak'] : ['goat', 'donkey'] : t === T_MW || t === T_CITY || i > 53500 ? null : i < 14600 ? ['cow', 'buffalo', 'goat', 'donkey', 'cow'] : i < 21000 ? ['goat', 'cow', 'sheep', 'donkey'] : ['goat', 'sheep', 'cow', 'goat', 'donkey', 'sheep']; return L && L[h * L.length | 0]; }
   start(at, kind) { const K = KINDS[kind], w = Math.min(1, K.r); this.kindNow = kind; this.at = at; const nar = at >= this.d.G().main ? .36 : 1; this.on = Array.from({ length: K.n }, (_, k) => ({ i: at + (Math.random() - .5) * (K.n > 6 ? 1.5 : 1.1), lat: (-5.5 - Math.random() * 5 * w + k * .45 * w) * nar, m: 7.5 * nar, v: K.v * (.8 + Math.random() * .5), d: 1, p: Math.random() * 6, o: k % K.o.length, k: kind, r: K.r, s: .9 + Math.random() * .2, a: 0, w: 0 })); this.on.push({ i: at + .5, lat: -7 * nar, m: 7.5 * nar, v: .95, d: 1, p: 0, o: 0, k: 'dog', r: .4, s: 1, a: 0, w: 0 }); this.hideAll(); this.boy = this.boys[Math.random() * 3 | 0]; this.boy.visible = true; }
   update(dt, now, honk) {
     const { P, W, K } = this.d, G = this.d.G(), car = K(); uT.value = now;
-    if (!this.on) { const fw = P.i + (Math.cos(P.h - this.d.dir()) < 0 ? -26 : 26), c = Math.floor(fw / CELL), at = c * CELL + 25 + hash(c, 91) * 120, i = Math.round(at), d = Math.abs(at - P.i); if (this.seen.has(c) || this.d.clear?.(at) || d < 17 || d > 36 || hash(c, 90) > .62 || i < 8000 || i >= G.main - 20 && i < G.J0 + 30 || i > G.n - 40 || G.f[i] & 6 || G.sp[i]) return; this.seen.add(c); const k = this.kind(i, G.z[i], hash(c, 92)); if (!k) return; this.start(at, k); }
+    if (!this.on) { const fw = P.i + (Math.cos(P.h - this.d.dir()) < 0 ? -26 : 26), c = Math.floor(fw / CELL), at = c * CELL + 25 + hash(c, 91) * 85, i = Math.round(at), d = Math.abs(at - P.i); if (this.seen.has(c) || this.d.clear?.(at) || d < 17 || d > 36 || hash(c, 90) > .8 || i < 8000 || i >= G.main - 20 && i < G.J0 + 30 || i > G.n - 40 || G.f[i] & 6 || G.sp[i]) return; this.seen.add(c); const k = this.kind(i, G.z[i], hash(c, 92)); if (!k) return; this.start(at, k); }
     if (Math.abs(P.i - this.at) > 60 || Math.abs(P.i - this.at) > 14 && this.on.every(s => s.off || Math.abs(s.lat) > 6)) { this.on = null; this.hideAll(); return; }
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), z1 = new THREE.Vector3(), slow = KINDS[this.kindNow].r > .9, fear = honk ? 45 : (slow ? 5 : 7) + Math.abs(P.v) * (slow ? .8 : 1.15), n = {}; for (const k in this.sets) this.sets[k].visible = false;
     for (const s of this.on) {
