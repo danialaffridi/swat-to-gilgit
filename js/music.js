@@ -28,10 +28,12 @@ export class Music {
   }
   // through the game's audio, so that it can sound like it comes from inside the car when you stand outside
   wire() { const c = this.sound.c; if (!c || this.node || !this.el) return; try { const s = this.node = c.createMediaElementSource(this.el), f = this.lp = c.createBiquadFilter(), g = this.g = c.createGain(); f.type = 'lowpass'; f.frequency.value = 18000; g.gain.value = 0; s.connect(f).connect(g).connect(c.destination); this.el.volume = 1; } catch { this.node = null; } }
-  run() { const e = this.el; if (!e || this.have !== this.i) return; const go = this.on && this.may && this.cfg.snd; if (go && e.paused && !this.ask) { this.ask = true; this.wire(); this.sound.c?.resume?.(); e.play().catch(() => { this.wait = 1; }).finally(() => { this.ask = false; }); } else if (!go && !e.paused) e.pause(); }
+  run() { const e = this.el; if (!e || this.have !== this.i) return; const go = (this.on && this.may || performance.now() < (this.try || 0)) && this.cfg.snd; if (go && e.paused && !this.ask) { this.ask = true; this.wire(); this.sound.c?.resume?.(); e.play().catch(() => { this.wait = 1; }).finally(() => { this.ask = false; }); } else if (!go && !e.paused) e.pause(); }
   play(on = !this.on) { if (on && !this.cfg.snd) return this.toast('Sound is off. Turn it on in Settings.'); this.on = on; this.wait = 0; this.keep(); if (on && this.have !== this.i) { if (!this.load) this.open(this.i); } else this.run(); this.show(); }
   step(d) { if (d < 0 && this.el && this.el.currentTime > 4 && this.have === this.i) { this.el.currentTime = 0; return this.show(); } if (!this.cfg.snd) return this.play(true); this.on = true; this.wait = 0; this.open(this.i + d); }
-  vol(v) { this.v = Math.min(1, Math.max(0, v)); if (this.el && !this.node) this.el.volume = this.v; clearTimeout(this.vt); this.vt = setTimeout(() => this.keep(), 300); }
+  vol(v) { this.v = Math.min(1, Math.max(0, v)); $('muv').value = Math.round(this.v * 100); this.onvol?.(); if (this.el && !this.node) this.el.volume = this.v; clearTimeout(this.vt); this.vt = setTimeout(() => this.keep(), 300); }
+  // a few seconds of the song while you move the bar in the settings, when no music is playing
+  async taste() { if (!this.cfg.snd || !this.v || this.el && !this.el.paused) return; this.sound.start(); if (this.have !== this.i && !this.load) await this.open(this.i); this.try = performance.now() + 5000; }
   // every frame. far: 0 in the car, 1 standing outside it; duck: quieter while the horn or siren sounds
   tick(may, far, duck) {
     this.may = may; if (this.on && may && this.have !== this.i && !this.load) this.open(this.i); if (!this.wait) this.run();
