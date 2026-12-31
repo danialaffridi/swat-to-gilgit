@@ -1,22 +1,26 @@
 // Songs in the car: a small player with a list, shown in the menu and on the screen of the dashboard.
 // Every song is free to use in a public game. Names and licences are in the credits of index.html.
 export const SONGS = [
-  { f: 'karakoram', t: 'Karakoram Dhol', a: 'Rubab and dhol', s: 124 },
+  { g: 'Sad Pashto', f: 'home', t: 'Far From Home', a: 'Sarod, harmonium and tabla', s: 209 },
+  { f: 'night', t: 'Night Rain in Swat', a: 'Slow sarod and bansuri', s: 194 },
+  { g: 'Sad Turkish', f: 'atas', t: 'Ah Bir Ataş Ver', a: 'Turku, Nomads of the Silk Road', s: 169 },
+  { f: 'agri', t: 'Ağrı Dağından Uçtum', a: 'Turku, Nomads of the Silk Road', s: 240 },
+  { f: 'uskudar', t: 'Üsküdar’a Gider İken', a: 'Turku, Nomads of the Silk Road', s: 142 },
+  { f: 'ney', t: 'Ney Solo', a: 'Yavuz Akalın', s: 88 },
+  { f: 'oud', t: 'Oud Solo', a: 'Yurdal Tokcan', s: 97 },
+  { g: 'Desi and northern', f: 'karakoram', t: 'Karakoram Dhol', a: 'Rubab and dhol', s: 124 },
   { f: 'mastoom', t: 'Mastoom Mastoom, Asmar Asmar', a: 'Turku, Nomads of the Silk Road', s: 242 },
   { f: 'swat', t: 'Swat River Evening', a: 'Bansuri and harmonium', s: 118 },
   { f: 'lahore', t: 'Lahore Dhamal', a: 'Dhol players in Lahore', s: 118 },
   { f: 'gilgit', t: 'Gilgit Dance', a: 'Rubab and bansuri', s: 85 },
-  { f: 'nightowl', t: 'Night Owl', a: 'Broke For Free', s: 160 },
-  { f: 'enthusiast', t: 'Enthusiast', a: 'Tours', s: 171 },
-  { f: 'elated', t: 'Something Elated', a: 'Broke For Free', s: 235 },
 ];
 const $ = id => document.getElementById(id), mmss = s => `${s / 60 | 0}:${String(s % 60 | 0).padStart(2, '0')}`;
 const PLAY = 'M8 5l11 7-11 7z', STOP = 'M8 5v14M16 5v14';
 export class Music {
   // may: true while music should be heard (driving, not paused); sound: the game's sound, which owns the audio context
-  constructor({ cfg, save, sound, toast }) { Object.assign(this, { cfg, save, sound, toast }); const m = cfg.mus && typeof cfg.mus === 'object' ? cfg.mus : {}; this.i = SONGS[m.i] ? m.i : 0; this.v = m.v >= 0 && m.v <= 1 ? m.v : .6; this.on = !!m.on; this.may = false; this.far = 0; this.load = false; this.fails = 0; this.n = 0; this.ui(); }
+  constructor({ cfg, save, sound, toast }) { Object.assign(this, { cfg, save, sound, toast }); const m = cfg.mus && typeof cfg.mus === 'object' ? cfg.mus : {}; this.i = Math.max(0, SONGS.findIndex(q => q.f === m.f)); this.v = m.v >= 0 && m.v <= 1 ? m.v : .6; this.on = !!m.on; this.may = false; this.far = 0; this.load = false; this.fails = 0; this.n = 0; this.ui(); }
   get song() { return SONGS[this.i]; }
-  keep() { this.cfg.mus = { i: this.i, v: this.v, on: this.on }; this.save(); }
+  keep() { this.cfg.mus = { f: this.song.f, v: this.v, on: this.on }; this.save(); }
   // the song comes down only when it is wanted
   async open(i) {
     const n = ++this.n; this.i = (i + SONGS.length) % SONGS.length; this.load = true; this.have = -1; this.el?.pause(); this.keep(); this.show();
@@ -47,7 +51,7 @@ export class Music {
   // a touch on the car's screen: left third back, right third next, the middle plays or stops
   touch(u) { u < .34 ? this.step(-1) : u > .66 ? this.step(1) : this.play(); }
   ui() {
-    $('mul').innerHTML = SONGS.map((s, i) => `<li><button data-s="${i}"><b>${s.t}</b><span>${s.a}</span><em>${mmss(s.s)}</em></button></li>`).join('');
+    $('mul').innerHTML = SONGS.map((s, i) => `${s.g ? `<li class="mug">${s.g}</li>` : ''}<li><button data-s="${i}"><b>${s.t}</b><span>${s.a}</span><em>${mmss(s.s)}</em></button></li>`).join('');
     $('mul').onclick = e => { const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.s; b.blur(); if (i === this.i && this.have === i) return this.play(); if (!this.cfg.snd) return this.play(true); this.on = true; this.wait = 0; this.open(i); };
     $('mup').onclick = e => { this.play(); e.currentTarget.blur(); }; $('muk').onclick = e => { this.step(-1); e.currentTarget.blur(); }; $('muf').onclick = e => { this.step(1); e.currentTarget.blur(); }; $('mux').onclick = () => this.panel(false); const v = $('muv'); v.value = Math.round(this.v * 100); v.oninput = () => this.vol(v.value / 100); v.onchange = () => v.blur(); this.show();
   }
