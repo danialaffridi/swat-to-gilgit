@@ -4,8 +4,20 @@ const R = 5200, C = THREE.ShaderChunk, A = 'directionalLightShadow.shadowRadius,
 C.lights_fragment_begin = C.lights_fragment_begin.replace(A, A + `
 		#if NUM_DIR_LIGHT_SHADOWS > 1 && UNROLLED_LOOP_INDEX == 0
 		{ vec3 fq = abs( vDirectionalShadowCoord[ 1 ].xyz / vDirectionalShadowCoord[ 1 ].w * 2. - 1. ); DirectionalLightShadow fs = directionalLightShadows[ 1 ];
-		directLight.color *= mix( getShadow( directionalShadowMap[ 1 ], fs.shadowMapSize, fs.shadowIntensity, fs.shadowBias, fs.shadowRadius, vDirectionalShadowCoord[ 1 ] ), 1., smoothstep( .86, 1., max( fq.x, fq.y ) ) ); }
+		directLight.color *= mix( getShadow0( directionalShadowMap[ 1 ], fs.shadowMapSize, fs.shadowIntensity, fs.shadowBias, fs.shadowRadius, vDirectionalShadowCoord[ 1 ] ), 1., smoothstep( .86, 1., max( fq.x, fq.y ) ) ); }
 		#endif`);
+// Soft edges: sharp where a thing touches the ground, softer the higher the thing is that throws the shadow. Only the edges cost extra work
+{ const k = 'shadowmap_pars_fragment', s = C[k], a = s.indexOf('float getShadow( sampler2DShadow'), b = s.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', a), f = s.slice(a, b); if (a < 0 || b < 0) console.warn('soft shadows: other three.js'); else C[k] = s.slice(0, a) + f.replace('getShadow(', 'getShadow0(') + `
+		float getShadow( sampler2DShadow m, vec2 size, float strength, float bias, float radius, vec4 q ) {
+			q.xyz /= q.w; q.z += bias; if ( q.x < 0. || q.x > 1. || q.y < 0. || q.y > 1. || q.z > 1. ) return 1.;
+			float px = 1. / size.x, R = radius * px, phi = interleavedGradientNoise( gl_FragCoord.xy ) * 6.2831853, s = 0.;
+			for ( int i = 0; i < 5; i ++ ) s += texture( m, vec3( q.xy + vogelDiskSample( i, 5, phi ) * R, q.z ) );
+			if ( s < .01 || s > 4.99 ) return mix( 1., s * .2, strength );
+			float f = 0.; for ( int i = 0; i < 4; i ++ ) f += texture( m, vec3( q.xy + vogelDiskSample( i, 4, phi + 1. ) * R, q.z - .0032 ) );
+			float r = mix( 1.3 * px, R, clamp( ( 4. - f ) * .6, 0., 1. ) ); s = 0.; for ( int i = 0; i < SOFT; i ++ ) s += texture( m, vec3( q.xy + vogelDiskSample( i, SOFT, phi ) * r, q.z ) );
+			return mix( 1., s / float( SOFT ), strength ); }
+	` + s.slice(b); }
+export const soft = n => { C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replaceAll('SOFT', n); };
 export class Shade {
   constructor(r, W, G, q) {
     this.W = W; this.G = G; const l = this.l = new THREE.DirectionalLight('#000', 1), s = l.shadow, c = s.camera; l.castShadow = true; s.mapSize.setScalar(q > 1 ? 2048 : 1024); c.left = c.bottom = -R; c.right = c.top = R; c.near = 10; c.far = 24000; s.bias = -.0004; s.normalBias = 2; s.radius = 1.6; s.autoUpdate = false; s.intensity = .94;

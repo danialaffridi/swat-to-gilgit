@@ -1,5 +1,4 @@
 // Terrain streaming, road building, sky and roadside things.
-import { DOME } from './clouds.js';
 import * as THREE from "three";
 import { Boxes, Mold, M, canvas, tex, surfaces, plants } from './models.js';
 import { Ground, Walls } from './ground.js';
@@ -33,7 +32,7 @@ class Rails {
 // painted lines for every kind of road, as on the real ones: white edges, yellow middle; the motorway has white lanes and a yellow line beside the median
 const LINES = { 0: { e: [[-2.75, .09, 0], [4.6, .09, 1]], d: .95, old: .15 }, 1: { e: [[-3.75, .075, 0], [3.75, .075, 0]], c: 1, old: .3 }, 2: { e: [[-3, .06, 0], [3, .06, 0]], c: 1, old: .5 }, 3: { e: [[-3.15, .06, 0], [3.15, .06, 0]], c: 1, old: .7 }, 4: { e: [[-3.75, .075, 0], [3.75, .075, 0]], c: 1, old: .1 }, 6: { e: [[-4.6, .07, 0], [4.6, .07, 0]], c: 1, old: .45 }, 7: { e: [[-3.2, .08, 0], [3.2, .08, 1]], old: .2 }, 8: { e: [[-2.55, .05, 0], [2.55, .05, 0]], old: .7 } };
 export class World {
-  constructor(scene, geo, worker, opt) {
+  constructor(scene, geo, worker, opt) { this.small = opt.small;
     this.scene = scene; this.geo = geo; this.w = worker; this.opt = opt; this.ox = 0; this.oy = 0; this.placed = new Set(); this.chunks = new Map(); this.roads = new Map(); this.pend = null; this.queue = []; this.secs = new Map(); this.id = 0;
     this.S = surfaces(); this.PL = plants(opt.dens > .3); this.time = { value: 0 }; this.hole = { value: new THREE.Vector4(1, 1, -1, -1) }; this.glowMats = [];
     this.xr = new Map(); this.mats(); this.sky(); this.idx = CELLS.map(n => new THREE.BufferAttribute(new Uint32Array(gridIndex(n)), 1));
@@ -91,17 +90,15 @@ vS=sp; vL=position; vN2=normal; vW2=(modelMatrix*vec4(position,1.)).xyz;${far ? 
   sky() {
     this.sun = new THREE.DirectionalLight('#fff', 3); this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); const c = this.sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = 1; c.far = 600; this.sun.shadow.bias = -.0006; this.sun.shadow.normalBias = .22;
     this.hemi = new THREE.HemisphereLight('#bcd6ee', '#8a7a62', 1.4); this.yLamp = new THREE.PointLight('#ffd9a0', 0, 46, 1.6); this.scene.add(this.sun, this.sun.target, this.hemi, this.yLamp); this.scene.fog = new THREE.FogExp2('#bcd0de', .000035);
-    this.su = { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sd: { value: new THREE.Vector3() }, sc: { value: new THREE.Color() }, nT: { value: this.S.noise }, ni: { value: 0 }, tm: this.time, sky: { value: null }, sk: { value: 0 }, rot: { value: 0 }, gain: { value: 1 }, ov: { value: 0 }, oc: { value: new THREE.Color() } }; this.skies = {};
+    this.su = { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sd: { value: new THREE.Vector3() }, sc: { value: new THREE.Color() }, nT: { value: this.S.noise }, ni: { value: 0 }, tm: this.time, sky: { value: null }, sk: { value: 0 }, rot: { value: 0 }, gain: { value: 1 }, sun: { value: 0 }, ov: { value: 0 }, oc: { value: new THREE.Color() } }; this.skies = {};
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(80000, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.su, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: DOME + `varying vec3 d; uniform vec3 top,hor,sd,sc; uniform sampler2D nT; uniform float ni,tm,sk,rot,gain,ov; uniform vec3 oc; uniform sampler2D sky;
-      void main(){ vec3 v=normalize(d); float y=max(v.y,0.); vec3 c=mix(hor,top,pow(smoothstep(0.,.75,y),.55)); float s=max(dot(v,sd),0.); c+=sc*(pow(s,6.)*.16+pow(s,60.)*.3+smoothstep(.9994,.9998,s)*3.*(1.-con*(1.-ni)));
-      vec2 q=v.xz/(y+.12); float n=texture2D(nT,q*.045+tm*.0004).r*.65+texture2D(nT,q*.15+tm*.0007).r*.35; float cl=smoothstep(.52,.78,n)*smoothstep(.03,.22,y)*(1.-con); c=mix(c,mix(hor,vec3(1.),.6)*(1.-ni*.85),cl*.7*(1.-ni*.6));
+      fragmentShader: `varying vec3 d; uniform vec3 top,hor,sd,sc; uniform sampler2D nT; uniform float ni,tm,sk,rot,gain,ov,sun; uniform vec3 oc; uniform sampler2D sky;
+      void main(){ vec3 v=normalize(d); float y=max(v.y,0.); vec3 c=mix(hor,top,pow(smoothstep(0.,.75,y),.55)); float s=max(dot(v,sd),0.); c+=sc*(pow(s,6.)*.16+pow(s,60.)*.3+smoothstep(.9994,.9998,s)*3.);
+      vec2 q=v.xz/(y+.12); float n=texture2D(nT,q*.045+tm*.0004).r*.65+texture2D(nT,q*.15+tm*.0007).r*.35; float cl=smoothstep(.52,.78,n)*smoothstep(.03,.22,y); c=mix(c,mix(hor,vec3(1.),.6)*(1.-ni*.85),cl*.7*(1.-ni*.6));
       float st=step(.985,texture2D(nT,q*.9).g)*step(.9,texture2D(nT,q*2.7+.3).g); c+=vec3(st*ni*(1.-cl));
-      if(con>.5){ // clear air, thin high cloud, then the real clouds from clouds.js
-        c=mix(hor*.96,top,1.-exp(-y*mix(3.4,2.2,ni)))+sc*(pow(s,5.)*.12+pow(s,40.)*.22+pow(s,300.)*.5)*(1.-ni*.9); c+=vec3(st*ni);
-        vec2 e=v.xz/(y+.16); mat2 ro=mat2(.86,.5,-.5,.86); vec2 z=ro*e; float ci=texture2D(nT,z*vec2(.012,.05)+tm*.00006).r*.55+texture2D(nT,z*vec2(.04,.12)+vec2(.2,.6)+tm*.0001).r*.3+texture2D(nT,z*vec2(.15,.3)).r*.15; ci=smoothstep(.47,.8,ci)*smoothstep(.02,.3,y); c=mix(c,mix(hor,vec3(1.),.45)*(1.-.93*ni)*1.05+sc*pow(s,8.)*.35*(1.-ni),ci*.42);
-        vec4 q=mix(look(cl0,v,co0),look(cl1,v,co1),cf); c=c*q.a+q.rgb; c+=sc*(1.-ov)*q.a*q.a*(1.-ni)*(smoothstep(.99985,.99995,s)*34.+pow(s,2600.)*2.2); }
-      else if(sk>.5){ float el=asin(clamp(v.y,-1.,1.)); vec2 uv=vec2(fract(atan(v.z,v.x)/6.283185+rot),1.-(1.570796-max(el,-.08))/3.14159265*(1024./544.)); vec3 e=min(pow(texture2D(sky,uv).rgb,vec3(2.2)),vec3(.988)); vec3 q=e/(1.-e)*gain; q=mix(q,mix(q,hor,.75),smoothstep(.12,-.01,v.y)); c=q+sc*(1.-ov)*(smoothstep(.99985,.99995,s)*34.+pow(s,2600.)*2.2+pow(s,220.)*.5); } c=mix(c,oc*(.93+.14*texture2D(nT,v.xz/(y+.3)*.05+tm*.001).r),ov*(1.-.25*smoothstep(.1,.9,y)*(1.-ov)));
+      if(sk>.5){ // a photo of a real sky with its full range of light (HDRI), turned so that its sun stands where the sun of the game is
+        vec2 uv=vec2(atan(v.z,v.x)/6.2831853+rot,clamp(asin(clamp(v.y,-1.,1.))/1.5707963,.0015,.9985)); vec3 e=min(pow(texture2D(sky,uv).rgb,vec3(2.2)),vec3(.985)); c=e/(1.-e)*gain; c=mix(c,hor,.8*smoothstep(.1,-.01,v.y));
+        c+=sc*(1.-ov)*(1.-.55*sun)*mix(smoothstep(.99985,.99995,s)*34.+pow(s,2600.)*2.2+pow(s,220.)*.35,smoothstep(.99990,.99994,s)*2.2+pow(s,1400.)*.09,step(.5,ni)); } c=mix(c,oc*(.93+.14*texture2D(nT,v.xz/(y+.3)*.05+tm*.001).r),ov*(1.-.25*smoothstep(.1,.9,y)*(1.-ov)));
       gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -109,15 +106,15 @@ vS=sp; vL=position; vN2=normal; vW2=(modelMatrix*vec4(position,1.)).xyz;${far ? 
   }
   setTime(k) {
     const T = [ // azimuth, elevation, sun colour, power, sky top, horizon, ambient, fog, night, sky picture: where its sun is, brightness
-      { a: 100, e: 24, c: '#ffd9a6', p: 4.6, t: '#3f7fc0', h: '#cdd3d8', m: 1.05, f: .000034, n: 0, u: .6128, g: .82 }, { a: 155, e: 50, c: '#fff4e2', p: 5, t: '#3a74b4', h: '#c6d2de', m: .95, f: .000025, n: 0, u: .5947, g: .95 },
-      { a: 262, e: 13, c: '#ffab5e', p: 4.4, t: '#41639f', h: '#eab98f', m: 1.05, f: .000036, n: .15, u: .6045, g: .72 }, { a: 200, e: 42, c: '#9db8ea', p: .55, t: '#060d22', h: '#1a2a45', m: .5, f: .00002, n: 1 }][k];
+      { a: 100, e: 20, c: '#ffd9a6', p: 4.6, t: '#3f7fc0', h: '#cdd3d8', m: 1.05, f: .000034, n: 0, u: .3627, g: .4 }, { a: 155, e: 48, c: '#fff4e2', p: 5, t: '#3a74b4', h: '#c6d2de', m: .95, f: .000025, n: 0, u: .5951, g: .5 },
+      { a: 262, e: 11, c: '#ffab5e', p: 4.4, t: '#41639f', h: '#e6bda0', m: 1.05, f: .000036, n: .15, u: .6069, g: .42, s: 1 }, { a: 200, e: 42, c: '#9db8ea', p: .55, t: '#060d22', h: '#1a2a45', m: .5, f: .00002, n: 1, u: .2, g: .075 }][k];
     const a = T.a * Math.PI / 180, e = T.e * Math.PI / 180; this.sd = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); this.sun.color.set(T.c); this.power = T.p; this.sun.intensity = T.p; this.hemi.intensity = this.amb = this.amb0 = T.m; this.hemi.color.set(T.n > .5 ? '#6f8cc4' : '#c4daf0'); this.hemi.groundColor.set(T.n > .5 ? '#2a3040' : '#9a866a');
-    this.su.top.value.set(T.t); this.su.hor.value.set(T.h); this.su.sd.value.copy(this.sd); this.su.sc.value.set(T.c).multiplyScalar(T.n > .5 ? .4 : 1); this.su.ni.value = T.n; this.su.sk.value = 0; this.now = k; if (T.u && !this.air2) { this.su.gain.value = T.g; this.su.rot.value = T.u - Math.atan2(this.sd.z, this.sd.x) / 6.283185; this.photo(k); } this.scene.fog.color.set(T.h); this.scene.fog.density = T.f; this.fogC = new THREE.Color(T.h); this.fogD = T.f; this.night = T.n;
+    this.su.top.value.set(T.t); this.su.hor.value.set(T.h); this.su.sd.value.copy(this.sd); this.su.sc.value.set(T.c).multiplyScalar(T.n > .5 ? .4 : 1); this.su.ni.value = T.n; this.su.sk.value = 0; this.now = k; { this.su.gain.value = T.g; this.su.sun.value = T.s || 0; this.su.rot.value = T.u - Math.atan2(this.sd.z, this.sd.x) / 6.283185; this.photo(k); } this.scene.fog.color.set(T.h); this.scene.fog.density = T.f; this.fogC = new THREE.Color(T.h); this.fogD = T.f; this.night = T.n;
 this.house.night.value = T.n > .5 ? 1 : 0; this.house.sky.value.set(T.h);
   }
-  photo(k) { // photographed sky for this time of day; the painted one shows until it arrives
-    const use = t => { if (this.now !== k) return; this.su.sky.value = t; this.su.sk.value = 1; this.onSky?.(); }; if (this.skies[k]) return use(this.skies[k]);
-    new THREE.TextureLoader().load(`data/tex/sky${k}.jpg`, t => { t.wrapS = THREE.RepeatWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; this.skies[k] = t; use(t); });
+  photo(k) { let done; this.sight = new Promise(r => { done = r; }); // photographed sky for this time of day; the painted one shows until it arrives
+    const use = t => { if (this.now !== k) return; this.su.sky.value = t; this.su.sk.value = 1; this.onSky?.(); }; if (this.skies[k]) return use(this.skies[k]), done();
+    new THREE.TextureLoader().load(`data/tex/sky${k}${this.small ? 's' : ''}.webp`, t => { t.wrapS = THREE.RepeatWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; this.skies[k] = t; use(t); done(); }, undefined, done);
   }
   place(o, x, y) { o.userData.x = x; o.userData.y = y; o.position.set(x - this.ox, o.position.y, -(y - this.oy)); this.scene.add(o); this.placed.add(o); return o; }
   drop(o) { this.placed.delete(o); this.scene.remove(o); o.traverse(c => { if (c.isInstancedMesh) c.dispose(); else if (c.geometry && !c.userData.keep) { c.geometry.index = null; c.geometry.dispose(); } if (c.userData.tex) { c.userData.tex.dispose(); c.material.dispose(); } }); }
