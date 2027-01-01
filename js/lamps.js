@@ -59,29 +59,34 @@ function sheets(G, list) {
   return pts;
 }
 const lampList = (id, e) => { const t = LAMPS[id]; if (!t) return []; const L = []; for (const [y, z, w, h] of e > 0 ? t.f : t.r) for (const s of z ? [-1, 1] : [1]) L.push({ e, s: z ? s : 0, y, z: s * z + (t.d || 0), w, h }); return L; };
+// the amber indicators: the outer end of the lamp on every corner
+const amberList = id => { const t = LAMPS[id]; if (!t) return []; const L = []; for (const e of [1, -1]) { let [y, z, w, h] = (e > 0 ? t.f : t.r).reduce((a, b) => b[1] > a[1] ? b : a); if (!z || id === 'bike') { z = id === 'bike' ? .17 : .34; w = .09; h = .08; } const n = Math.min(w, Math.max(.09, w * .45)); for (const s of [-1, 1]) L.push({ e, s, am: 1, y, z: s * (z + w / 2 - n / 2) + (t.d || 0), w: n, h: Math.max(.07, h) }); } return L; };
 let lensT, haloT; const cv = f => { const c = document.createElement('canvas'); c.width = c.height = 64; f(c.getContext('2d')); return new THREE.CanvasTexture(c); };
 const lens = () => lensT || (lensT = cv(x => { const m = x.createImageData(64, 64); for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) { const u = Math.abs(i - 31.5) / 32, v = Math.abs(j - 31.5) / 32, r = Math.pow(u ** 5 + v ** 5, .2), a = Math.max(0, Math.min(1, (1 - r) * 5)), k = (j * 64 + i) * 4, w = a * (.72 + .28 * (1 - r)); m.data[k] = m.data[k + 1] = m.data[k + 2] = 255 * w; m.data[k + 3] = 255; } x.putImageData(m, 0, 0); }));
 const halo = () => haloT || (haloT = cv(x => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,.75)'); g.addColorStop(.3, 'rgba(255,255,255,.3)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }));
 const lit = (r, g, b, o = 1) => new THREE.MeshBasicMaterial({ map: lens(), color: new THREE.Color().setRGB(r, g, b), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: o, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, fog: false });
-const RED = [2.1, .03, .015], WHITE = [2.2, 2, 1.6];
+const RED = [2.1, .03, .015], WHITE = [2.2, 2, 1.6], AMBER = [2.6, .78, .03];
 // red glass for models that came without it
 function glass(G, L, mat) { for (const l of L) { const m = new THREE.Mesh(l.g, mat); m.lamp = 1; G.add(m); } }
 export function middle(id) { const t = LAMPS[id]; return t && { f: t.f[0], r: t.r[0] }; }
 // all lamps of the player's own car. Call again when the body has changed its shape.
 export function wire(car) {
   for (const m of car.gl || []) { m.removeFromParent(); m.material.dispose(); } for (const g of car.lg || []) g.dispose(); for (const m of [...car.children]) if (m.lamp) car.remove(m); car.gl = []; car.lg = [];
-  const L = sheets(car, [...lampList(car.kind, 1), ...lampList(car.kind, -1)]); if (LAMPS[car.kind]?.red) glass(car, L.filter(l => l.e < 0), car.lamps?.tail || CM.tail);
-  for (const l of L) { const f = l.e > 0 ? 1 : 0, m = new THREE.Mesh(l.g, lit(...f ? WHITE : RED, 0)), a = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo(), color: f ? '#fff3d6' : '#ff2010', blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0, fog: false })); car.lg.push(l.g);
-    a.position.set(l.x + l.e * .05, l.y, l.z); a.w = l.w; a.h = l.h; a.halo = 1; for (const q of [m, a]) { q.f = f; q.s = l.s; q.visible = false; q.renderOrder = 4; car.add(q); car.gl.push(q); } }
+  const L = sheets(car, [...lampList(car.kind, 1), ...lampList(car.kind, -1), ...amberList(car.kind)]); if (LAMPS[car.kind]?.red) glass(car, L.filter(l => l.e < 0 && !l.am), car.lamps?.tail || CM.tail);
+  for (const l of L) { const f = l.e > 0 ? 1 : 0, m = new THREE.Mesh(l.g, lit(...l.am ? AMBER : f ? WHITE : RED, l.am ? 1 : 0)), a = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo(), color: l.am ? '#ff9a1c' : f ? '#fff3d6' : '#ff2010', blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0, fog: false })); car.lg.push(l.g);
+    a.position.set(l.x + l.e * .05, l.y, l.z); a.w = l.w; a.h = l.h; a.halo = 1; for (const q of [m, a]) { q.f = f; q.s = l.s; q.am = l.am; q.visible = false; q.renderOrder = 4; car.add(q); car.gl.push(q); } }
+  if (L.length) for (const s of [-1, 1]) { const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo(), color: '#ff9a1c', blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0, fog: false })), l = L.find(l => l.am && l.e > 0 && l.s === s); q.position.set(l.x - car.S.L * .2, l.y + .1, s * car.S.W / 2); q.am = q.halo = q.side = 1; q.s = s; q.f = 1; q.w = q.h = .03; q.visible = false; q.renderOrder = 4; car.add(q); car.gl.push(q); } // the small one on the wing
 }
-export function shine(car, face, flash, brake, night) {
-  for (const m of car.gl) { const on = !car.lost[m.f + ',' + m.s], up = m.f ? flash ? flash : night ? .6 : 0 : brake || flash ? 1 : night ? .3 : 0; if (!m.halo) { m.material.opacity = on ? up : 0; m.visible = on && up > 0; continue; }
-    const see = Math.max(0, Math.min(1, (m.f ? face : -face) * 3 + .2)), o = on ? see * up * (m.f ? .85 : .8) : 0, k = m.f ? flash ? 1.25 : .8 : brake || flash ? .42 : .25; m.material.opacity = o; m.visible = o > 0; m.scale.set(m.w * (.5 + .5 * Math.abs(face)) + k, m.h + k, 1); }
+export function shine(car, face, flash, brake, night, sig = 0, side = 0) { // sig: 1 left, 2 right, 3 both
+  for (const m of car.gl) { if (m.am) { const a = sig & (m.s < 0 ? 1 : 2) && (m.side || !car.lost[m.f + ',' + m.s]), e = !a ? 0 : !m.halo ? 1 : Math.max(0, Math.min(1, (m.side ? side * m.s : m.f ? face : -face) * 3 + .2)); m.material.opacity = e; m.visible = e > 0; if (m.halo) m.scale.setScalar(m.side ? .3 : .34 + m.h + (night ? .18 : .22)); continue; }
+    const on = !car.lost[m.f + ',' + m.s], up = m.f ? flash ? flash : night ? .6 : 0 : brake || flash ? 1 : night ? .3 : 0, dip = sig && m.f && !flash && (!m.s || sig & (m.s < 0 ? 1 : 2)) ? .3 : 1; if (!m.halo) { m.material.opacity = on ? up * dip : 0; m.visible = on && up > 0; continue; }
+    const see = Math.max(0, Math.min(1, (m.f ? face : -face) * 3 + .2)), o = on ? see * up * dip * (m.f ? .85 : .8) : 0, k = m.f ? flash ? 1.25 : .8 : brake || flash ? .42 : .25; m.material.opacity = o; m.visible = o > 0; m.scale.set(m.w * (.5 + .5 * Math.abs(face)) + k, m.h + k, 1); }
 }
 // the other cars share one sheet for each kind, and two lights: driving at night, and braking
-const kinds = {}; let braking, tail;
+const kinds = {}; let braking, tail, amber;
 export function fit(G, id) {
-  let k = kinds[id]; if (!k) { const L = sheets(G, lampList(id, -1)), P = [], U = [], N = [], J = []; for (const l of L) { const o = P.length / 3; P.push(...l.g.attributes.position.array); U.push(...l.g.attributes.uv.array); N.push(...l.g.attributes.normal.array); J.push(...[...l.g.index.array].map(i => i + o)); l.g.dispose(); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(J); k = kinds[id] = g; }
-  braking ||= lit(...RED, 1); tail ||= lit(...RED, .3); if (LAMPS[id]?.red) { const m = new THREE.Mesh(k, CM.tail); m.lamp = 1; G.add(m); } const m = G.stop = new THREE.Mesh(k, braking); m.lamp = 1; m.visible = false; m.renderOrder = 4; G.add(m); return G;
+  let k = kinds[id]; if (!k) { k = kinds[id] = {}; const all = sheets(G, [...lampList(id, -1), ...amberList(id)]), join = L => { const P = [], U = [], N = [], J = []; for (const l of L) { const o = P.length / 3; P.push(...l.g.attributes.position.array); U.push(...l.g.attributes.uv.array); N.push(...l.g.attributes.normal.array); J.push(...[...l.g.index.array].map(i => i + o)); l.g.dispose(); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(J); return g; }; k.r = join(all.filter(l => !l.am)); if (all.length) k.a = [-1, 1].map(s => join(all.filter(l => l.am && l.s === s))); }
+  braking ||= lit(...RED, 1); tail ||= lit(...RED, .3); if (LAMPS[id]?.red) { const m = new THREE.Mesh(k.r, CM.tail); m.lamp = 1; G.add(m); } const m = G.stop = new THREE.Mesh(k.r, braking); m.lamp = 1; m.visible = false; m.renderOrder = 4; G.add(m); amber ||= lit(...AMBER, 1); if (k.a) G.amb = k.a.map(g => { const q = new THREE.Mesh(g, amber); q.lamp = 1; q.visible = false; q.renderOrder = 4; G.add(q); return q; }); return G;
 }
 export function slow(G, brake, night) { const m = G.stop; if (!m) return; m.visible = brake || night; m.material = brake ? braking : tail; }
+export function blink(G, sig) { if (!G.amb) return; G.amb[0].visible = !!(sig & 1); G.amb[1].visible = !!(sig & 2); }
