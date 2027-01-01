@@ -16,7 +16,7 @@ export class Springs {
   still() { this.h = this.hv = this.p = this.pv = this.r = this.rv = this.vf = this.hit = 0; this.load = 1; }
   update(dt, D, K, car, snow) {
     const W = car.wheels, n = W.length; if (!n || dt <= 0) return; const kg = K.kg || 1300, type = D.on === 1 ? D.rt : -1, low = (car.ride || 0) < -.01 ? 1.25 : 1;
-    const f = clamp((K.g === 3 ? 15 : K.g === 2 ? 9.5 : 11.5) / Math.sqrt(kg / 1300) ** .5, 7, 16) * low, z = K.g === 3 ? .42 : K.g === 2 ? .27 : .32, max = K.g === 2 ? .2 : K.g === 3 ? .09 : .14, c = Math.cos(D.h), s = Math.sin(D.h), air = D.air > .05, wb = K.wb || K.L * .6, tw = K.W * .8;
+    const f = clamp((K.g === 3 || K.g === 5 ? 15 : K.g === 2 ? 9.5 : 11.5) / Math.sqrt(kg / 1300) ** .5, 7, 16) * low, z = K.g === 3 || K.g === 5 ? .42 : K.g === 2 ? .27 : .32, max = K.g === 2 ? .2 : K.g === 3 || K.g === 5 ? .09 : .14, c = Math.cos(D.h), s = Math.sin(D.h), air = D.air > .05, wb = K.wb || K.L * .6, tw = K.W * .8;
     const m = Math.min(6, Math.ceil(dt * 120)), q = dt / m, vf = this.vf; this.vf += (D.vz - vf) * (1 - Math.exp(-dt / .045)); const az = clamp((this.vf - vf) / dt, -32, 70); // the road lifts or drops the whole car
     for (let k = 1; k <= m; k++) {
       const back = D.v * dt * (1 - k / m); let a = 0, b = 0, e = 0;

@@ -5,6 +5,15 @@ import { CM } from './auto.js';
 // d = the body sits a little to one side. red = the model has no red glass of its own, so it gets some.
 export const LAMPS = {
   alto: { r: [[.82, .6, .15, .17]], f: [[.735, .57, .2, .17]] },
+  agera: { r: [[.72, .78, .2, .13], [.41, .725, .16, .035]], f: [[.57, .77, .14, .1]] },
+  hellcat: { r: [[.835, .49, .56, .11]], f: [[.69, .745, .14, .14], [.69, .56, .12, .12]] },
+  r35: { r: [[.805, .68, .19, .19], [.785, .465, .15, .15]], f: [[.64, .69, .24, .2]] },
+  evo2: { r: [[.67, .41, .31, .12]], f: [[.655, .51, .3, .13]] },
+  sec: { r: [[.70, .58, .44, .15]], f: [[.69, .57, .24, .14]] },
+  h2r: { r: [[.94, 0, .12, .07]], f: [[.79, .1, .1, .045]] },
+  m3gtr: { r: [[.76, .55, .38, .14]], f: [[.655, .58, .3, .12]] },
+  contgt3: { r: [[.78, .67, .36, .12]], f: [[.61, .69, .2, .19], [.62, .89, .1, .1]] },
+  spur: { r: [[.845, .65, .36, .11]], f: [[.675, .69, .21, .2], [.69, .89, .1, .1]] },
   bolan: { r: [[.69, .63, .11, .15]], f: [[.6, .54, .14, .14]] },
   bus: { r: [[.76, .97, .3, .05], [.5, .95, .24, .07]], f: [[.6, .93, .3, .1]], red: 1 },
   corolla09: { r: [[.87, .67, .40, .15]], f: [[.722, .725, .14, .09]] },
@@ -60,7 +69,7 @@ function sheets(G, list) {
 }
 const lampList = (id, e) => { const t = LAMPS[id]; if (!t) return []; const L = []; for (const [y, z, w, h] of e > 0 ? t.f : t.r) for (const s of z ? [-1, 1] : [1]) L.push({ e, s: z ? s : 0, y, z: s * z + (t.d || 0), w, h }); return L; };
 // the amber indicators: the outer end of the lamp on every corner
-const amberList = id => { const t = LAMPS[id]; if (!t) return []; const L = []; for (const e of [1, -1]) { let [y, z, w, h] = (e > 0 ? t.f : t.r).reduce((a, b) => b[1] > a[1] ? b : a); if (!z || id === 'bike') { z = id === 'bike' ? .17 : .34; w = .09; h = .08; } const n = Math.min(w, Math.max(.09, w * .45)); for (const s of [-1, 1]) L.push({ e, s, am: 1, y, z: s * (z + w / 2 - n / 2) + (t.d || 0), w: n, h: Math.max(.07, h) }); } return L; };
+const amberList = id => { const t = LAMPS[id]; if (!t) return []; const L = []; for (const e of [1, -1]) { let [y, z, w, h] = (e > 0 ? t.f : t.r).reduce((a, b) => b[1] > a[1] ? b : a); if (!z || id === 'bike' || id === 'h2r') { z = id === 'bike' ? .17 : id === 'h2r' ? .11 : .34; w = .09; h = .08; } const n = Math.min(w, Math.max(.09, w * .45)); for (const s of [-1, 1]) L.push({ e, s, am: 1, y, z: s * (z + w / 2 - n / 2) + (t.d || 0), w: n, h: Math.max(.07, h) }); } return L; };
 let lensT, haloT; const cv = f => { const c = document.createElement('canvas'); c.width = c.height = 64; f(c.getContext('2d')); return new THREE.CanvasTexture(c); };
 const lens = () => lensT || (lensT = cv(x => { const m = x.createImageData(64, 64); for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) { const u = Math.abs(i - 31.5) / 32, v = Math.abs(j - 31.5) / 32, r = Math.pow(u ** 5 + v ** 5, .2), a = Math.max(0, Math.min(1, (1 - r) * 5)), k = (j * 64 + i) * 4, w = a * (.72 + .28 * (1 - r)); m.data[k] = m.data[k + 1] = m.data[k + 2] = 255 * w; m.data[k + 3] = 255; } x.putImageData(m, 0, 0); }));
 const halo = () => haloT || (haloT = cv(x => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,.75)'); g.addColorStop(.3, 'rgba(255,255,255,.3)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }));

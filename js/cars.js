@@ -39,6 +39,15 @@ export const CARS = {
   mustang: C("Ford Mustang GT", 3, 4.784, 1.96, 1.333, 2.73, 0.345, 71, 9, 0.3, 435, 542, 1680, 'RWD', '#c2183a'),
   p911: C("Porsche 911 Turbo S", 3, 4.535, 1.95, 1.311, 2.452, 0.35, 88, 12, 0.35, 641, 800, 1640, 'AWD', '#e0b21c'),
   gt3: C("Mercedes-AMG GT3", 3, 4.746, 2.05, 1.267, 2.687, 0.355, 80, 11, 0.2, 550, 650, 1285, 'RWD', '#e06a10'),
+  agera: C("Koenigsegg Agera RS", 3, 4.293, 2.05, 1.12, 2.616, 0.335, 124, 12.6, 0.2, 1160, 1280, 1395, 'RWD', '#0b1226'),
+  hellcat: C("Dodge Challenger Hellcat", 3, 5.017, 1.96, 1.423, 2.961, 0.371, 89, 8.8, 0.3, 707, 881, 2018, 'RWD', '#14508c'),
+  r35: C("Nissan GT-R R35 Liberty Walk", 3, 4.75, 2.14, 1.308, 2.726, 0.335, 88, 11.6, 0.3, 565, 633, 1752, 'AWD', '#5e3526'),
+  evo2: C("Mercedes 190E Evo II", 3, 4.543, 1.72, 1.269, 2.676, 0.333, 69.5, 7.6, 0.4, 235, 245, 1340, 'RWD', '#0a0b0d'),
+  sec: C("Mercedes 560 SEC AMG", 3, 4.96, 1.95, 1.403, 2.822, 0.338, 83, 8.6, 0.4, 385, 566, 1750, 'RWD', '#8d9298'),
+  m3gtr: C("BMW M3 GTR E46", 3, 4.7, 1.98, 1.43, 2.718, 0.32, 82, 10.6, 0.25, 444, 480, 1350, 'RWD', '#e4e7ea'),
+  contgt3: C("Bentley Continental GT3", 3, 5.1, 2.1, 1.38, 2.863, 0.358, 79, 11, 0.2, 600, 800, 1295, 'RWD', '#14502c'),
+  spur: C("Bentley Flying Spur", 1, 5.282, 1.98, 1.484, 3.194, 0.376, 92.5, 8.4, 0.45, 626, 900, 2437, 'AWD', '#10241b'),
+  h2r: C("Kawasaki Ninja H2R", 5, 2.07, 0.8, 1.16, 1.446, 0.3, 111, 13, 0.25, 310, 165, 216, 'RWD', '#0c0e0f'),
   bolan: C("Suzuki Bolan", 4, 3.35, 1.787, 1.588, 1.817, 0.27, 33, 2.7, 0.5, 37, 62, 675, 'RWD', '#e9ecee'),
   hiace: C("Toyota HiAce", 4, 4.69, 1.98, 1.962, 2.396, 0.32, 42, 3.7, 0.5, 134, 300, 1850, 'RWD', '#e9ecee'),
   bus: C("Intercity coach", 4, 12, 2.55, 3.523, 6.66, 0.5, 33, 2.4, 0.4, 290, 1100, 12500, 'RWD', '#17508c'),
@@ -46,7 +55,7 @@ export const CARS = {
 };
 Object.assign(SPEC.truck, { n: 'Decorated truck', g: 4, hp: 210, nm: 657, kg: 9200, dr: 'RWD', col: '#c2183a' });
 const BIKE = { n: 'Yamaha YBR 125', L: 2, W: .75, H: 1.6, wb: 1.23, r: .29, vmax: 25, acc: 3, off: .4, col: '#b3141f' };
-export const GROUPS = ['City cars', 'Sedans', 'SUVs and 4x4s', 'Sports cars', 'Vans and heavy'];
+export const GROUPS = ['City cars', 'Sedans', 'SUVs and 4x4s', 'Sports cars', 'Vans and heavy', 'Motorbikes'];
 
 // someone sitting: hip point, hand points (hx, hy, +-hz), foot point
 const cloth = {}, mat = c => cloth[c] ||= new THREE.MeshStandardMaterial({ color: c, roughness: .85 });
@@ -56,8 +65,17 @@ function rider(x, y, z, hx, hy, hz, fx, fy) {
   const h = new THREE.Mesh(new THREE.SphereGeometry(.105, 14, 12), mat('#a8795a')); h.position.set(sx + .07, sy + .2, z); const c = new THREE.Mesh(new THREE.SphereGeometry(.122, 14, 10, 0, 6.3, 0, 1.75), mat(Math.random() > .5 ? '#1d1f23' : '#b3141f')); c.position.set(sx + .06, sy + .23, z); G.add(h, c); return G;
 }
 
+// the rider of the big bike: lying on the tank, black leather, closed helmet with a dark visor
+function racer(k = '#35c13a') {
+  const G = new THREE.Group(), L = new THREE.MeshStandardMaterial({ color: '#141517', roughness: .5 }), A = new THREE.MeshStandardMaterial({ color: k, roughness: .45 }), H = new THREE.MeshPhysicalMaterial({ color: '#0d0e10', roughness: .2, clearcoat: 1 }), vis = new THREE.MeshPhysicalMaterial({ color: '#1a2024', roughness: .05, metalness: .6 }), v = a => new THREE.Vector3(...a), up = new THREE.Vector3(0, 1, 0);
+  const limb = (a, b, r, m, r2 = r) => { const P = v(a), Q = v(b), l = P.distanceTo(Q), g = new THREE.Mesh(new THREE.CapsuleGeometry(r, l, 5, 12), m), p = g.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const f = 1 + (r2 / r - 1) * Math.min(1, Math.max(0, p.getY(i) / l + .5)); p.setX(i, p.getX(i) * f); p.setZ(i, p.getZ(i) * f); } g.geometry.computeVertexNormals(); g.position.copy(P).lerp(Q, .5); g.quaternion.setFromUnitVectors(up, Q.sub(P).normalize()); g.castShadow = true; G.add(g); return g; }, ball = (a, r, m, s) => { const g = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 16), m); g.position.set(...a); if (s) g.scale.set(...s); g.castShadow = true; G.add(g); return g; };
+  limb([-.40, .93, 0], [-.10, 1.17, 0], .135, L, .165); ball([-.42, .93, 0], .155, L, [1, .85, 1.1]); ball([-.20, 1.25, 0], .12, L, [1.5, .7, .9]).rotation.z = .6; // back, hips and the hump of the suit
+  for (const s of [-1, 1]) { limb([-.06, 1.19, s * .17], [.08, .99, s * .31], .058, L, .048); limb([.08, .99, s * .31], [.34, .925, s * .26], .046, L, .036); ball([.36, .925, s * .265], .046, A, [1.2, .8, 1]); limb([-.38, .90, s * .11], [.02, .74, s * .21], .088, L, .066); limb([.02, .74, s * .21], [-.30, .46, s * .19], .062, L, .046); limb([-.33, .43, s * .19], [-.18, .385, s * .2], .046, L, .036); ball([.045, .745, s * .215], .066, A, [.8, 1, .8]); limb([-.36, 1.0, s * .135], [-.08, 1.13, s * .19], .022, A); }
+  const h = new THREE.Group(); h.position.set(.10, 1.33, 0); h.rotation.z = -.12; const S = new THREE.Mesh(new THREE.SphereGeometry(.137, 28, 20), H); S.scale.set(1.12, 1.04, .93); const V = new THREE.Mesh(new THREE.SphereGeometry(.139, 24, 12, Math.PI * .68, Math.PI * .64, 1.15, .68), vis); V.scale.set(1.12, 1.04, .94); V.rotation.y = 0; const C = new THREE.Mesh(new THREE.SphereGeometry(.085, 16, 12), H); C.scale.set(1, .6, 1.05); C.position.set(.085, -.085, 0); const T = new THREE.Mesh(new THREE.TorusGeometry(.139, .006, 6, 30, Math.PI), A); T.scale.set(1.12, 1.04, 1); T.position.z = .0; h.add(S, V, C, T); for (const m of h.children) m.castShadow = true; limb([-.06, 1.2, 0], [.06, 1.27, 0], .065, L); G.add(h); G.head = h; return G;
+}
+
 // how hard it corners, by group, with a few vehicles of their own
-export const GRIP = { 0: 1, 1: 1.03, 2: .93, 3: 1.14, 4: .88, civic: 1.07, grande: 1.04, camry: 1.03, markx: 1.09, crown13: 1.05, r34: 1.22, typer: 1.2, rs6: 1.18, p911: 1.28, gt3: 1.42, mehran: .95, bus: .74, truck: .7, rick: .72 };
+export const GRIP = { 0: 1, 1: 1.03, 2: .93, 3: 1.14, 4: .88, civic: 1.07, grande: 1.04, camry: 1.03, markx: 1.09, crown13: 1.05, r34: 1.22, typer: 1.2, rs6: 1.18, p911: 1.28, gt3: 1.42, agera: 1.34, hellcat: 1.1, r35: 1.3, evo2: 1.13, sec: 1.06, m3gtr: 1.36, contgt3: 1.42, spur: 1.12, h2r: 1.16, 5: 1.1, mehran: .95, bus: .74, truck: .7, rick: .72 };
 let blob; export function shadowBlob(L, W) { if (!blob) blob = new THREE.MeshBasicMaterial({ map: tex(canvas(128, 128, x => { x.filter = 'blur(12px)'; x.fillStyle = 'rgba(0,0,0,.85)'; x.fillRect(26, 26, 76, 76); }), false), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); const m = new THREE.Mesh(new THREE.PlaneGeometry(L * 1.45, W * 1.6), blob); m.rotation.x = -Math.PI / 2; m.position.y = .03; m.renderOrder = 1; return m; }
 const paints = {}, newPaint = color => new THREE.MeshPhysicalMaterial({ color, roughness: .34, metalness: .32, clearcoat: 1, clearcoatRoughness: .04, side: THREE.DoubleSide });
 // middle of the lamps on one end: [height, distance from the centre line]
@@ -65,7 +83,7 @@ function lampAt(G, role, sg, L) { let y = 0, z = 0, n = 0; for (const m of G.bod
 export function buildCar(id, color, player) {
   const s = CARS[id] || BIKE, o = player ? loaded(id) : loaded(id, true) || loaded(id), paint = player ? wear(newPaint(color), 'paint') : paints[color] || (paints[color] = newPaint(color)), lamps = player ? { head: wear(CM.head.clone(), 'lamp'), tail: wear(CM.tail.clone(), 'lamp') } : null;
   const G = assemble(id, o, paint, lamps, !!player), h = lampAt(G, 'H', 1, s.L) || [s.H * .47, s.W * .36], t = lampAt(G, 'T', -1, s.L) || [s.H * .52, s.W * .4]; if (id === 'rick' || id === 'bike') h[1] = .02; if (id === 'bike') { G.add(rider(-.22, .8, 0, .4, .98, .27, -.02, .28)); h[0] = .92; t[0] = .75; t[1] = .02; } if (id === 'rick') G.add(rider(.28, .72, 0, .66, 1.02, .2, .6, .3));
-  G.lamps = lamps; G.add(shadowBlob(s.L, s.W)); G.S = s; G.kind = id; G.nose = { x: s.L / 2, y: h[0], z: h[1] }; G.rear = { y: t[0], z: t[1] }; G.paint = paint; return G;
+  if (id === 'h2r') G.add(G.man = racer()); G.lamps = lamps; G.add(shadowBlob(s.L, s.W)); G.S = s; G.kind = id; G.nose = { x: s.L / 2, y: h[0], z: h[1] }; G.rear = { y: t[0], z: t[1] }; G.paint = paint; return G;
 }
 
 /* ---------- crash damage ---------- */
@@ -84,7 +102,7 @@ export function dent(G, x, y, z, k) {
 }
 // tear the bumper off one end: returns it as a loose piece, and leaves the dark metal behind it showing
 export function tear(G, end) {
-  const S = G.S, out = new THREE.Group(), x0 = S.L / 2 - (S.g === 4 ? .22 : .34), y1 = S.H * .36; let got = 0; if (!G.lamps) return null;
+  const S = G.S, out = new THREE.Group(), x0 = S.L / 2 - (S.g === 4 ? .22 : .34), y1 = S.H * .36; let got = 0; if (!G.lamps || S.g === 5) return null;
   for (const m of G.body.children) { if (!m.role || m.role === 'G') continue; const g = m.geometry, p = g.attributes.position, I = g.index.array, keep = [], loose = []; for (let i = 0; i < I.length; i += 3) { let ok = true; for (let k = 0; k < 3; k++) { const v = I[i + k]; if (p.getX(v) * end < x0 || p.getY(v) > y1) { ok = false; break; } } (ok ? loose : keep).push(I[i], I[i + 1], I[i + 2]); }
     if (loose.length < 30) continue; got += loose.length; const h = g.clone(); h.setIndex(loose); const q = new THREE.Mesh(h, m.material); q.castShadow = true; out.add(q); m.i0 ||= g.index; g.setIndex(keep); }
   if (got < 200) return null; const beam = new THREE.Group(), dk = new THREE.MeshStandardMaterial({ color: '#17181a', roughness: .9 }), mt = new THREE.MeshStandardMaterial({ color: '#6f7377', roughness: .5, metalness: .7 }), add = (a, b, c, x, y, mm) => { const m = new THREE.Mesh(new THREE.BoxGeometry(a, b, c), mm); m.position.set(x * end, y, 0); beam.add(m); }; add(.2, y1 * .74, S.W * .64, x0 - .3, y1 * .6, dk); add(.08, .1, S.W * .66, x0 - .17, y1 * .74, mt); beam.fix = 1; G.body.add(beam); return out;

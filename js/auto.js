@@ -51,6 +51,7 @@ vec3 paintFx(vec3 c,inout float r){
   else if(w<4.5){float a=clamp(1.15-p.y/(uSg.y*.75),0.,1.)*.85+.25*dn(p*9.)+.12*dn(p*33.)-.1;c=mix(c,vec3(.38,.29,.19),clamp(a,0.,.92));r=mix(r,.95,clamp(a,0.,1.));}
   else if(w<5.5)c=mix(c,uFx.rgb,clamp(v*1.35,0.,1.));
   else if(w<6.5){float h=v*1.3+p.x*.14+p.y*.3;c=.12+.8*(.5+.5*cos(6.2832*(h+vec3(0.,.33,.67))));}
+  else if(w<7.5)c=mix(c,uFx.rgb,clamp(smoothstep(.9,1.9,p.x)+v*.75,0.,1.));
   return c;
 }`;
 // separate colours for the panels of one car. set() takes { number of the panel: '#rrggbb' }
@@ -108,7 +109,7 @@ function part(q, float) {
 // id + '.l' is the light version used for traffic
 export function load(id, light) {
   const key = id + (light ? '.l' : ''); return files[key] || (files[key] = (async () => {
-    const r = await fetch(`data/car/${key}.json`); if (!r.ok) throw new Error(key); const q = await r.json(), o = { ...q, body: q.body.map(p => part(p)), wheel: q.wheel.map(p => part(p)), map: {} };
+    const r = await fetch(`data/car/${key}.json`); if (!r.ok) throw new Error(key); const q = await r.json(), o = { ...q, body: q.body.map(p => part(p)), wheel: q.wheel.map(p => part(p)), wheel2: q.wheel2?.map(p => part(p)), map: {} };
     await Promise.all(Object.entries(q.tex).map(async ([k, [src, me, ro, mask, col]]) => { const im = new Image(); im.src = src; await im.decode(); const t = new THREE.Texture(im); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.needsUpdate = true; o.map[k] = { t, me: me < 0 ? .15 : me, ro: ro < 0 ? .45 : ro, mask, col }; }));
     return ready[key] = o;
   })().catch(e => { delete files[key]; throw e; }));
@@ -125,6 +126,6 @@ export function assemble(id, o, paint, lamps, own) { // own: private copies of t
   const G = new THREE.Group(), body = new THREE.Group(), pick0 = p => p.role === 'P' ? paint : p.role === 'G' ? CM.glass : p.role === 'C' ? CM.clear : p.role === 'H' ? lamps?.head || CM.head : p.role === 'T' ? lamps?.tail || CM.tail : p.role === 'A' ? CM.amber : p.role === 'X' ? textured(o, p.k, paint, id + (own ? '' : '.l')) : CM.part, pick = p => { const m = pick0(p); if (!own) return m; if (p.role === 'G') return G.glass ||= shine(wear(CM.glass.clone(), 'glass')); if (p.role === 'X' && o.map[p.k].mask && !m.userData.w) { m.userData.w = 1; wear(m, 'paint'); } return m; };
   for (const p of o.body) { const m = new THREE.Mesh(own ? p.g.clone() : p.g, pick(p)); if (own) m.geometry.setAttribute('dmg', new THREE.BufferAttribute(new Float32Array(p.g.attributes.position.count), 1)); m.castShadow = p.role !== 'G' && p.role !== 'H' && p.role !== 'C'; m.receiveShadow = true; m.role = p.role; if (p.role === 'G') m.renderOrder = 2; body.add(m); }
   G.add(body); G.body = body; G.wheels = []; const S = o.wh?.[o.src ?? 0];
-  (o.wh || []).forEach((w, i) => { const h = new THREE.Group(), n = new THREE.Group(), t = new THREE.Group(); for (const p of o.wheel) { const m = new THREE.Mesh(p.g, pick0(p)); m.castShadow = own; t.add(m); } t.scale.setScalar(w[3] / S[3]); if (S[2] * w[2] < 0) t.rotation.y = Math.PI; n.add(t); h.add(n); h.position.set(w[0], w[1], w[2]); G.add(h); G.wheels.push({ h, w: n, front: w[5] !== undefined ? !!w[5] : i % 2 === 0 }); });
+  (o.wh || []).forEach((w, i) => { const h = new THREE.Group(), n = new THREE.Group(), t = new THREE.Group(); const two = i && o.wheel2; for (const p of two || o.wheel) { const m = new THREE.Mesh(p.g, pick0(p)); m.castShadow = own; t.add(m); } if (!two) t.scale.setScalar(w[3] / S[3]); if (S[2] * w[2] < 0) t.rotation.y = Math.PI; n.add(t); h.add(n); h.position.set(w[0], w[1], w[2]); G.add(h); G.wheels.push({ h, w: n, front: w[5] !== undefined ? !!w[5] : i % 2 === 0 }); });
   return G;
 }

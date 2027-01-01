@@ -6,11 +6,11 @@ import { PARTS } from './parts.js';
 export { PARTS };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-const look = (m, p) => BY[p].o[m[p]]?.[4] || null, BY = Object.fromEntries(PARTS.map(p => [p.id, p])), HEAVY = ['truck', 'bus', 'rick'], WINGED = ['r34', 'gt3', 'typer'];
+const look = (m, p) => BY[p].o[m[p]]?.[4] || null, BY = Object.fromEntries(PARTS.map(p => [p.id, p])), HEAVY = ['truck', 'bus', 'rick'], WINGED = ['r34', 'gt3', 'typer', 'r35', 'evo2', 'm3gtr', 'contgt3', 'agera'], BIKES = ['gearbox', 'brakes', 'tyres', 'weight', 'nitro', 'paint'];
 // what fits on this vehicle
 // an engine is not offered to the car it came from
 export const same = (id, p, k) => p === 'engine' && BY.engine.o[k]?.[4]?.d === id;
-export function fits(id, s) { return PARTS.filter(p => HEAVY.includes(id) ? ['engine', 'turbo', 'silencer', 'gearbox', 'brakes', 'neon'].includes(p.id) : p.id === 'jeep' ? s.g === 2 : p.id === 'kit' ? s.g !== 2 && s.g !== 4 : p.id === 'wing' ? !WINGED.includes(id) && s.g !== 2 && s.g !== 4 : p.id === 'scoop' ? s.g !== 4 && id !== 'p911' : true); }
+export function fits(id, s) { return PARTS.filter(p => s.g === 5 ? BIKES.includes(p.id) : HEAVY.includes(id) ? ['engine', 'turbo', 'silencer', 'gearbox', 'brakes', 'neon'].includes(p.id) : p.id === 'jeep' ? s.g === 2 : p.id === 'kit' ? s.g !== 2 && s.g !== 4 : p.id === 'wing' ? !WINGED.includes(id) && s.g !== 2 && s.g !== 4 : p.id === 'scoop' ? s.g !== 4 && id !== 'p911' && id !== 'agera' : true); }
 
 export class Mods {
   constructor(store) { this.store = store; this.on = store.get('mods', {}); this.own = store.get('modown', {}); }
@@ -172,9 +172,11 @@ export function dress(G, m, own) {
   if (own) finish(G, m); return G;
 }
 const f0 = (F, x) => F.my;
+// cars that leave the factory with a special paint: the Liberty Walk GT-R turns from copper to deep blue
+const OWN = { r35: { r: .26, m: .55, k: 1, f: 7, c2: '#12234a' } };
 // paint, stripes and glass of the player's own car
 function finish(G, m) {
-  const p = G.paint, f = look(m, 'paint') || { r: .34, m: .32, k: 1 }, s = look(m, 'stripe'), c = new THREE.Color(), S = G.S; if (p) { p.roughness = f.r; p.metalness = f.m; p.clearcoat = f.k; p.envMapIntensity = f.e || 1; if (f.c) p.color.set(f.c); }
+  const p = G.paint, f = look(m, 'paint') || OWN[G.kind] || { r: .34, m: .32, k: 1 }, s = look(m, 'stripe'), c = new THREE.Color(), S = G.S; if (p) { p.roughness = f.r; p.metalness = f.m; p.clearcoat = f.k; p.envMapIntensity = f.e || 1; if (f.c) p.color.set(f.c); }
   for (const q of G.body.children) { const t = q.material; if (!t || !(t === p || t.userData.p)) continue; const u = t.userData; u.st ||= { value: new THREE.Vector4() }; u.fx ||= { value: new THREE.Vector4() }; u.sg ||= { value: new THREE.Vector3(1, 1, 1) }; u.st.value.set(...(s ? c.set(s.c).toArray() : [0, 0, 0]), s ? s.p : 0); u.fx.value.set(...c.set(f.c2 || '#000').toArray(), f.f || 0); u.sg.value.set(S.L / 2, S.H, S.W / 2); if (u.p) { if (f.c) u.p.value.set(f.c); if (t.isMeshPhysicalMaterial) { t.clearcoat = f.k; t.metalness = f.m * .8; u.fr ||= { value: .3 }; u.fr.value = f.r; } } }
   if (G.glass) { const g = look(m, 'tint') || { o: .62, c: '#0b1115' }; const gt = G.glass.userData.gt ||= { value: 0 }; gt.value = m.tint ? S.H * .54 : 0; G.glass.opacity = g.o; G.glass.color.set(g.c); G.glass.metalness = g.m || 0; G.glass.roughness = g.r || .03; G.glass.iridescence = g.i || 0; if (g.i) { G.glass.iridescenceIOR = 1.9; G.glass.iridescenceThicknessRange = [150, 700]; } }
 }

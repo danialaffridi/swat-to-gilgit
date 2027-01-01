@@ -20,7 +20,8 @@ export function spin(D, K, want, surf, v, dt) { const lim = hold(K, surf), over 
 
 // how the body moves on its springs: it dives, squats and leans, goes a little too far and comes back. Tall soft cars more, sports cars less
 export function body(D, K, a, lat, dt) {
-  const q = heft(K), soft = (K.g === 3 ? .6 : K.g === 2 ? 1.2 : 1) * clamp((K.H || 1.45) / 1.45, .85, 1.5), f = clamp(10.5 / q ** .8, 3.6, 12) * (K.g === 3 ? 1.25 : 1), step = (x, v, t, z) => { v += (f * f * (t - x) - 2 * z * f * v) * dt; return [x + v * dt, v]; };
+  const q = heft(K), soft = (K.g === 3 || K.g === 5 ? .6 : K.g === 2 ? 1.2 : 1) * clamp((K.H || 1.45) / 1.45, .85, 1.5), f = clamp(10.5 / q ** .8, 3.6, 12) * (K.g === 3 ? 1.25 : 1), step = (x, v, t, z) => { v += (f * f * (t - x) - 2 * z * f * v) * dt; return [x + v * dt, v]; };
+  if (K.g === 5) { D.bl = (D.bl || 0) + (-Math.atan(lat / 9.8) * .95 - (D.bl || 0)) * Math.min(1, dt * 7); lat = 0; } // a bike leans into the bend
   [D.sq, D.sqv] = step(D.sq || 0, D.sqv || 0, clamp(-a * .0062 * soft, -.085, .075), .42); [D.ln, D.lnv] = step(D.ln || 0, D.lnv || 0, clamp(lat * .0085 * soft, -.11, .11), .46);
 }
 
