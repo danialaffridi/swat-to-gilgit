@@ -165,10 +165,11 @@ class Geo {
   key(i, j) { return (i + 8192) * 16384 + j + 8192; }
   async addSec(id, rows) {
     if (this.secs.has(id)) return; 
-    for (const r of rows) {
+    const open = await Promise.all(rows.map(r => r.k ? Promise.all([inflate(r.h), ...(r.l ? [inflate(r.l), inflate(r.d)] : [])]) : null)); if (this.secs.has(id)) return; // all at once: one after the other took one picture each on a slow computer
+    for (const [n, r] of rows.entries()) {
       if (r.k) {
-        const t = { h: unGrid(await inflate(r.h), 33, 33, .25) };
-        if (r.l) { t.l = unGrid(await inflate(r.l), 33, 33, .25); t.d = unGrid(await inflate(r.d), 33, 33, 1); }
+        const [h, l, d] = open[n], t = { h: unGrid(h, 33, 33, .25) };
+        if (l) { t.l = unGrid(l, 33, 33, .25); t.d = unGrid(d, 33, 33, 1); }
         this.tiles.set(this.key(r.k[0], r.k[1]), t);
       } else for (const b of this.rows(r.b)) {
         const k = this.key(Math.floor(b[0] / 2 / CH), Math.floor(b[1] / 2 / CH)); let a = this.bld.get(k); if (!a) this.bld.set(k, a = []); a.push(b);

@@ -482,7 +482,7 @@ function frame(dt) {
   clouds?.tick(run ? dt : 0, cam.position, W.su.ov.value, P, G); trees?.tick(dt, cam.position); if (mode !== 'garage') street?.tick(run ? dt : 0, P, G, W.night, honk); shade?.tick(dt, P); if (post) (W.sun.shadow.map || !W.sun.castShadow) && probe.tick(eye.copy(car.position).setY(car.position.y + 1.3), camSnap), post.draw(scene, cam, { cab: inCab ? cabin : null, car: car.visible ? car : null, size: K, dt, night: W.night, time: W.now, snap: camSnap }); else { R.render(scene, cam); if (inCab) cabin.draw(R, cam); }
 }
 function loop(t) {
-  requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; const dt = clamp(raw, .001, .06); if (window.__hold) return; frame(dt); sound.tick(); hudTick(dt);
+  requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; const dt = clamp(raw, .001, .06); if (window.__hold) return; if (mode === 'wait') return sound.tick(); frame(dt); sound.tick(); hudTick(dt);
   fpsT += raw; fpsN++; if (fpsT > 2) { const f = fpsN / fpsT; fpsT = fpsN = 0; if (mode === 'drive' && !document.hidden) { cabin.gap = f < 45 ? Math.min(16, (cabin.gap || (cfg.q > 1 ? 3 : 5)) * 2) : cabin.gap; if (f < 38 && post && (post.mb || post.ao)) { post.mb ? post.mb = false : post.ao = false; if (!post.ao) probe.step = 6; if (clouds) clouds.slow = 1; if (trees) trees.R = Math.min(trees.R, 60); } else if (f < 34 && pr > .7) { pr *= .85; R.setPixelRatio(pr); R.setSize(innerWidth, innerHeight, false); } if (f < 22 && ++slow === 4 && Q.sh) { Q.sh = false; W.sun.castShadow = false; } } }
 }
 
