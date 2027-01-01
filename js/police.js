@@ -4,7 +4,7 @@ import { Mold, M, canvas } from './models.js';
 import { man, board, fit } from './stops.js';
 import { CARS, buildCar, load, loaded } from './cars.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, rs = n => 'Rs ' + Math.round(Math.abs(n)).toLocaleString('en');
-const BASE = [640, 2150, 4300, 6500, 9050, 11250, 13350, 15350, 17600, 19420, 21350, 23600, 26500, 29000, 33000, 35200, 38600, 41700, 44960, 47800, 50700, 53100], CAR = 'grande', FREE = 8, ASK = 25, HIDE = 10;
+const BASE = [640, 2150, 4300, 6500, 9050, 11250, 13350, 15350, 17600, 19420, 21350, 23600, 26500, 29000, 33000, 35200, 38600, 41700, 44960, 47800, 50700, 53100, 55850, 58700, 61900, 64700, 68050], CAR = 'grande', FREE = 8, ASK = 25, HIDE = 10;
 export { rs };
 
 export class Police {

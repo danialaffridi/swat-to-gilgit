@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { geoOf, hide, KINDS } from './herd.js';
 const CL = 20, clamp = (v, a, b) => v < a ? a : v > b ? b : v, turn = (a, b) => { const d = b - a; return d - Math.round(d / 6.28319) * 6.28319; };
 // the places where markhor stand, as kilometres of the road, from the gorge after Dasu to the last cliffs before Gilgit
-export const MARKHOR = [262.5, 288, 312, 334, 356, 379, 401, 424, 442, 458.5, 472, 487, 503, 517, 529];
+export const MARKHOR = [262.5, 288, 312, 334, 356, 379, 401, 424, 442, 458.5, 472, 487, 503, 517, 529, 564, 583, 601, 624, 652, 671, 684.6];
 export class Wild {
   constructor(scene, W, q, d) {
     this.s = scene; this.W = W; this.d = d; this.far = [130, 210, 300][q]; this.hi = [14, 30, 48][q]; this.lo = [16, 26, 34][q]; this.sets = {}; this.cells = new Map(); this.seen = new Set(); this.t = 0; this.L = []; this.M = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.E = new THREE.Euler(0, 0, 0, 'YXZ'); this.P = new THREE.Vector3(); this.S = new THREE.Vector3();

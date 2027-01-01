@@ -31,6 +31,11 @@ export const PLACES = {
   dam: ['Diamer Basha Dam View', 'dam', 'A huge new dam on the Indus River is being built here', 'Between Shatial and Chilas', '#3d5566', 1],
   jeeps: ['Fairy Meadows Jeep Stand', 'jeep', 'Jeeps wait here for the dangerous track', 'After Raikot Bridge', '#14532d', 1],
   fruit: ['Gilgit Dry Fruit Stalls', 'nuts', 'Apricots, walnuts and almonds from the mountains', 'Before Gilgit city', '#9a4a1a', 1],
+  raka: ['Rakaposhi View Point', 'peaks', 'Rakaposhi, 7,788 m, rises almost 6 km straight above you', 'After Ghulmet', '#2b4f96', 1],
+  baltit: ['Baltit Fort', 'fort', 'The old palace of the kings of Hunza, about 700 years old', 'At Karimabad, Hunza', '#8a4a1c', 1],
+  attabad: ['Attabad Lake', 'lake', 'Blue lake made by a landslide on 4 January 2010', 'After the lake tunnels, before Gulmit', '#0a7f8c', 1],
+  hussaini: ['Hussaini Hanging Bridge', 'bridge', 'A long rope bridge with wide gaps, over the Hunza River', 'After Gulmit', '#7a4a22', 1],
+  cones: ['Passu Cones', 'cones', 'Sharp towers of rock, 6,106 m high, also called the Cathedral', 'Just before Passu', '#5b4a7a', 1],
 };
 export const PRIZE = 5000, ALLPRIZE = 100000;
 
@@ -49,8 +54,9 @@ let mats; function mat(W) {
   mats.mist = o => { const m = new THREE.PointsMaterial({ map: soft, color: o.c || '#fff', size: o.size, transparent: true, depthWrite: false, opacity: o.a }); m.onBeforeCompile = s => { s.uniforms.uT = mats.t; s.uniforms.uD = mats.day; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float ph; varying float vA; uniform float uT;').replace('#include <begin_vertex>', `#include <begin_vertex>\nfloat q=fract(uT*${o.v.toFixed(3)}+ph); vA=smoothstep(0.,.2,q)*(1.-smoothstep(.45,1.,q)); transformed.y+=q*${o.h.toFixed(1)}; transformed.x+=sin(ph*40.+q*4.)*${(o.dr || .5).toFixed(2)}*q; transformed.z+=q*${(o.out || 0).toFixed(2)};`).replace('gl_PointSize = size;', 'gl_PointSize = size*(.45+q*.9);'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vA; uniform float uD;').replace('#include <opaque_fragment>', 'diffuseColor.a*=vA; outgoingLight*=uD;\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'mist' + JSON.stringify(o); return m; };
   return mats;
 }
+let moving = []; const move = (q, f) => { q.userData.keep = true; moving = moving.filter(([a]) => a.parent?.parent?.parent); moving.push([q, f]); f(q, mats.t.value); }; // boats and other things that move
 let cold = 1; const winter = q => { q.visible = cold > 0; mats.win = mats.win.filter(a => a.parent?.parent?.parent); mats.win.push(q); }; // things that are there only in winter
-export function tickPlaces(dt, night, snow) { if (mats) { if (snow !== cold) { cold = snow; for (const q of mats.win) q.visible = cold > 0; } mats.t.value = (mats.t.value + dt) % 2000; mats.day.value = 1 - .86 * night; } }
+export function tickPlaces(dt, night, snow) { if (mats) { if (snow !== cold) { cold = snow; for (const q of mats.win) q.visible = cold > 0; } mats.t.value = (mats.t.value + dt) % 2000; for (const [q, f] of moving) f(q, mats.t.value); mats.day.value = 1 - .86 * night; } }
 const mistOf = {}; function mist(W, I, key, n, at, o) { const m = mistOf[key] ||= mat(W).mist(o), p = [], h = []; for (let i = 0; i < n; i++) { p.push(...at(h2(i, 3), h2(i, 8), i)); h.push(h2(i, 21)); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('ph', new THREE.Float32BufferAttribute(h, 1)); const q = new THREE.Points(g, m); q.frustumCulled = false; q.renderOrder = 4; I.add(q); }
 
 /* ---------- walls: every face keeps the stones at their real size ---------- */
@@ -141,7 +147,7 @@ const KAM = ['#6f7f8c', '#8a6f52', '#4f6b56', '#b9ad95', '#7b4f4a', '#3f5670'];
 function visitors(m, L) { L.forEach(([x, z, a, pose], i) => man(m, x, 0, z, a, { c: KAM[(i * 2 + Math.abs(x | 0)) % 6], pose: pose || 'stand', beard: i % 2, cap: i % 3 === 1 ? 'pakol' : undefined, vest: i % 3 === 0 ? '#3a3f45' : undefined })); }
 const white = [1, 1, 1], warm = [1.05, .95, .8], dark = [.8, .78, .74];
 
-const KIT = { h2, vn, ss, lin, grid, ring, stones, mist, crag, sign, bench, scope, flag, visitors, winter: q => winter(q) };
+const KIT = { h2, vn, ss, lin, grid, ring, stones, mist, crag, sign, bench, scope, flag, visitors, winter: q => winter(q), move };
 export function place(W, s, I, m, Z, o) {
   const T = mat(W), st = new Stone(), md = new Stone(), id = s.id;
   if (id === 'chakdara') { // walls with teeth, four corner towers, a gate tower and the flag
@@ -217,6 +223,9 @@ export function icon(c, k, a, b) {
   else if (k === 'dam') { P([-50, -30], [-40, -30], [-18, 36], [-50, 36]); P([50, -30], [40, -30], [18, 36], [50, 36]); P([-36, -20], [36, -20], [17, 36], [-17, 36]); c.strokeStyle = b; c.lineWidth = 4; for (const x of [-9, 0, 9]) { c.beginPath(); c.moveTo(x, -12); c.lineTo(x * .8, 34); c.stroke(); } }
   else if (k === 'jeep') { P([-44, 18], [-44, -6], [-32, -8], [-26, -32], [20, -32], [26, -8], [46, -4], [46, 18]); c.fillStyle = b; P([-22, -10], [-18, -25], [-4, -25], [-4, -10]); P([2, -10], [2, -25], [14, -25], [18, -10]); c.fillStyle = a; for (const x of [-26, 26]) { c.beginPath(); c.arc(x, 20, 15, 0, 7); c.fill(); c.fillStyle = b; c.beginPath(); c.arc(x, 20, 6, 0, 7); c.fill(); c.fillStyle = a; } }
   else if (k === 'nuts') { P([-40, 38], [-46, 0], [-34, -10], [34, -10], [46, 0], [40, 38]); for (const [x, y] of [[-22, -18], [0, -18], [22, -18], [-11, -34], [11, -34]]) { c.beginPath(); c.ellipse(x, y, 11, 9, .3, 0, 7); c.fill(); } c.strokeStyle = b; c.lineWidth = 4; c.beginPath(); c.moveTo(-36, -3); c.lineTo(36, -3); c.stroke(); }
+  else if (k === 'lake') { P([-46, 4], [-30, 6], [32, 6], [48, -4], [36, 24], [-36, 24]); c.lineWidth = 5; c.beginPath(); c.moveTo(-26, 4); c.lineTo(-26, -24); c.moveTo(22, 4); c.lineTo(22, -24); c.stroke(); P([-38, -22], [-30, -36], [28, -36], [36, -22]); c.beginPath(); c.moveTo(-50, 36); for (let i = 0; i < 4; i++) c.quadraticCurveTo(-38 + i * 25, i % 2 ? 46 : 26, -25 + i * 25, 36); c.stroke(); }
+  else if (k === 'bridge') { c.lineWidth = 6; for (const y of [-26, 6]) { c.beginPath(); c.moveTo(-48, y); c.quadraticCurveTo(0, y + 34, 48, y); c.stroke(); } c.lineWidth = 4; for (const x of [-30, -15, 0, 15, 30]) { const d = 17 * (1 - (x / 48) ** 2); c.beginPath(); c.moveTo(x, -26 + d); c.lineTo(x, 6 + d); c.stroke(); } c.fillRect(-50, -40, 8, 78); c.fillRect(42, -40, 8, 78); }
+  else if (k === 'cones') { P([-50, 36], [-40, 0], [-36, 8], [-27, -24], [-20, -4], [-8, -44], [2, -10], [12, -34], [22, -2], [30, -16], [38, 10], [50, 36]); c.strokeStyle = b; c.lineWidth = 3; for (const [x, y] of [[-27, -14], [-8, -32], [12, -22], [30, -6]]) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + 5, 28); c.stroke(); } }
   else { P([-50, 36], [-28, -12], [-16, 6], [2, -40], [20, 2], [30, -16], [50, 36]); c.fillStyle = b; P([-7, -18], [2, -40], [11, -20], [4, -14], [-1, -20]); }
 }
 // a round ink stamp
