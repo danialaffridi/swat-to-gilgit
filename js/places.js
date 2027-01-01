@@ -2,7 +2,8 @@
 // Built like the pumps and dhabas: x = along the road, y = up, z = across (the place lies on the left, at minus z).
 import * as THREE from 'three';
 import { M, canvas, tex } from './models.js';
-import { man, board, fit, charpai } from './stops.js';
+import { man, board, fit } from './stops.js';
+import { NEW } from './spots.js';
 
 const FONT = 'Overpass,"Readex Pro",Arial,sans-serif', clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 const h2 = (i, j) => { let h = Math.imul(i | 0, 374761393) + Math.imul(j | 0, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; }, vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = ss(0, 1, x - i), v = ss(0, 1, y - j); return mix(mix(h2(i, j), h2(i + 1, j), u), mix(h2(i, j + 1), h2(i + 1, j + 1), u), v) * 2 - 1; };
@@ -21,12 +22,21 @@ export const PLACES = {
   tatta: ['Tatta Pani Hot Springs', 'spring', 'Hot water comes out of the mountain. The name means hot water', 'Between Chilas and Raikot Bridge', '#b3422a'],
   nanga: ['Nanga Parbat Viewpoint', 'view', 'Nanga Parbat, 8,126 m, the ninth highest mountain on earth', 'After Raikot Bridge', '#2b4f96'],
   three: ['Three Mountain Ranges', 'peaks', 'Himalaya, Karakoram and Hindukush meet here', 'After Jaglot, on the way to Gilgit', '#1f6b45'],
+  // not hidden (the last 1): the map and the boards say their names
+  palai: ['Palai Orange Orchards', 'fruit', 'Sweet red oranges, fresh from the tree', 'On the motorway, after Palai', '#c05a10', 1],
+  bazira: ['Bazira, the Old City', 'ruin', 'Streets and walls more than 2,000 years old', 'At Barikot', '#7d5a2a', 1],
+  fizagat: ['Fizagat Park', 'park', 'Swings, chai and cold air beside the Swat River', 'Just after Mingora', '#22704a', 1],
+  top: ['Shangla Top', 'snow', 'The highest point of the pass. Snow in winter, hot pakoras all year', 'At the top of Shangla Pass', '#2a5f9a', 1],
+  samar: ['Samar Nala', 'stream', 'Cold stream where every driver stops for chai', 'After Dasu', '#0c6f86', 1],
+  dam: ['Diamer Basha Dam View', 'dam', 'A huge new dam on the Indus River is being built here', 'Between Shatial and Chilas', '#3d5566', 1],
+  jeeps: ['Fairy Meadows Jeep Stand', 'jeep', 'Jeeps wait here for the dangerous track', 'After Raikot Bridge', '#14532d', 1],
+  fruit: ['Gilgit Dry Fruit Stalls', 'nuts', 'Apricots, walnuts and almonds from the mountains', 'Before Gilgit city', '#9a4a1a', 1],
 };
 export const PRIZE = 5000, ALLPRIZE = 100000;
 
 /* ---------- materials ---------- */
 let mats; function mat(W) {
-  if (mats) return mats; const L = new THREE.TextureLoader(), t = (f, s) => { const q = L.load(f); q.wrapS = q.wrapT = THREE.RepeatWrapping; q.anisotropy = 8; if (s) q.colorSpace = THREE.SRGBColorSpace; return q; }; mats = { t: { value: 0 }, day: { value: 1 } };
+  if (mats) return mats; const L = new THREE.TextureLoader(), t = (f, s) => { const q = L.load(f); q.wrapS = q.wrapT = THREE.RepeatWrapping; q.anisotropy = 8; if (s) q.colorSpace = THREE.SRGBColorSpace; return q; }; mats = { t: { value: 0 }, day: { value: 1 }, win: [] };
   mats.stone = new THREE.MeshStandardMaterial({ map: t('data/tex/stone.webp', 1), normalMap: t('data/tex/stonen.webp'), normalScale: new THREE.Vector2(1, 1), vertexColors: true, roughness: .95, metalness: 0, envMapIntensity: .35, side: THREE.DoubleSide });
   mats.rock = W.crMat; mats.loose = W.kMat; mats.mud = W.mudMat;
   // falling water: long streaks that speed up, white where it breaks
@@ -39,7 +49,8 @@ let mats; function mat(W) {
   mats.mist = o => { const m = new THREE.PointsMaterial({ map: soft, color: o.c || '#fff', size: o.size, transparent: true, depthWrite: false, opacity: o.a }); m.onBeforeCompile = s => { s.uniforms.uT = mats.t; s.uniforms.uD = mats.day; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float ph; varying float vA; uniform float uT;').replace('#include <begin_vertex>', `#include <begin_vertex>\nfloat q=fract(uT*${o.v.toFixed(3)}+ph); vA=smoothstep(0.,.2,q)*(1.-smoothstep(.45,1.,q)); transformed.y+=q*${o.h.toFixed(1)}; transformed.x+=sin(ph*40.+q*4.)*${(o.dr || .5).toFixed(2)}*q; transformed.z+=q*${(o.out || 0).toFixed(2)};`).replace('gl_PointSize = size;', 'gl_PointSize = size*(.45+q*.9);'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vA; uniform float uD;').replace('#include <opaque_fragment>', 'diffuseColor.a*=vA; outgoingLight*=uD;\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'mist' + JSON.stringify(o); return m; };
   return mats;
 }
-export function tickPlaces(dt, night) { if (mats) { mats.t.value = (mats.t.value + dt) % 2000; mats.day.value = 1 - .86 * night; } }
+let cold = 1; const winter = q => { q.visible = cold > 0; mats.win = mats.win.filter(a => a.parent?.parent?.parent); mats.win.push(q); }; // things that are there only in winter
+export function tickPlaces(dt, night, snow) { if (mats) { if (snow !== cold) { cold = snow; for (const q of mats.win) q.visible = cold > 0; } mats.t.value = (mats.t.value + dt) % 2000; mats.day.value = 1 - .86 * night; } }
 const mistOf = {}; function mist(W, I, key, n, at, o) { const m = mistOf[key] ||= mat(W).mist(o), p = [], h = []; for (let i = 0; i < n; i++) { p.push(...at(h2(i, 3), h2(i, 8), i)); h.push(h2(i, 21)); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('ph', new THREE.Float32BufferAttribute(h, 1)); const q = new THREE.Points(g, m); q.frustumCulled = false; q.renderOrder = 4; I.add(q); }
 
 /* ---------- walls: every face keeps the stones at their real size ---------- */
@@ -130,6 +141,7 @@ const KAM = ['#6f7f8c', '#8a6f52', '#4f6b56', '#b9ad95', '#7b4f4a', '#3f5670'];
 function visitors(m, L) { L.forEach(([x, z, a, pose], i) => man(m, x, 0, z, a, { c: KAM[(i * 2 + Math.abs(x | 0)) % 6], pose: pose || 'stand', beard: i % 2, cap: i % 3 === 1 ? 'pakol' : undefined, vest: i % 3 === 0 ? '#3a3f45' : undefined })); }
 const white = [1, 1, 1], warm = [1.05, .95, .8], dark = [.8, .78, .74];
 
+const KIT = { h2, vn, ss, lin, grid, ring, stones, mist, crag, sign, bench, scope, flag, visitors, winter: q => winter(q) };
 export function place(W, s, I, m, Z, o) {
   const T = mat(W), st = new Stone(), md = new Stone(), id = s.id;
   if (id === 'chakdara') { // walls with teeth, four corner towers, a gate tower and the flag
@@ -183,6 +195,7 @@ export function place(W, s, I, m, Z, o) {
     [['HIMALAYA', -3.5, .38], ['KARAKORAM', 0, 0], ['HINDUKUSH', 3.5, -.38]].forEach(([t, u, r]) => { const q = z + 5.75 * Math.cos(r) ; m.add(bx(2.7, .74, .1), '#24302a', u, 1.45, q, -r); board(I, 2.6, .64, u - Math.sin(r) * .06, 1.45, q + Math.cos(r) * .06, -r, canvas(640, 158, (c, w, h) => { c.fillStyle = '#17402c'; c.fillRect(0, 0, w, h); c.strokeStyle = '#e9d9a8'; c.lineWidth = 6; c.strokeRect(9, 9, w - 18, h - 18); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; fit(c, t, w - 60, 84); c.fillText(t, w / 2, h / 2 + 5); }), .2); });
     flag(I, m, 9.5, 0, Z(14), 8); flag(I, m, -9.5, 0, Z(14), 8); sign(I, m, s, -15, Z(9), .15); bench(m, 11, Z(8.6), .1); visitors(m, [[-1.4, Z(5.4), 1.5, 'hip'], [-.4, Z(5.2), 1.6, 'cross'], [4.4, Z(5.6), 1.9, 'hold'], [-7.6, Z(6), 1.3, 'talk'], [8, Z(9), 2, 'stand']]);
   }
+  else if (NEW[id]) NEW[id]({ W, s, I, m, Z, T, st, md, K: KIT });
   if (st.p.length) I.add(st.mesh(T.stone)); if (md.p.length) I.add(md.mesh(T.mud));
 }
 
@@ -196,6 +209,14 @@ export function icon(c, k, a, b) {
   else if (k === 'fall') { P([-48, -36], [-14, -36], [-14, 24], [-30, 38], [-48, 38]); P([48, -36], [14, -36], [14, 24], [30, 38], [48, 38]); c.lineWidth = 5; for (const q of [-7, 0, 7]) { c.beginPath(); c.moveTo(q, -40); c.lineTo(q, 20 + Math.abs(q)); c.stroke(); } c.beginPath(); c.moveTo(-22, 38); c.quadraticCurveTo(-11, 28, 0, 38); c.quadraticCurveTo(11, 28, 22, 38); c.stroke(); }
   else if (k === 'view') { for (const d of [-1, 1]) { c.beginPath(); c.roundRect(d > 0 ? 6 : -34, -16, 28, 50, 12); c.fill(); c.beginPath(); c.roundRect(d > 0 ? 9 : -27, -36, 18, 24, 6); c.fill(); } c.fillRect(-8, -8, 16, 20); c.fillStyle = b; for (const d of [-20, 20]) { c.beginPath(); c.arc(d, 20, 8, 0, 7); c.fill(); } }
   else if (k === 'spring') { c.beginPath(); c.ellipse(0, 26, 44, 13, 0, 0, 7); c.fill(); c.lineWidth = 7; for (const q of [-20, 0, 20]) { c.beginPath(); c.moveTo(q, 4); c.bezierCurveTo(q - 14, -10, q + 14, -22, q, -40); c.stroke(); } }
+  else if (k === 'fruit') { for (const [x, y, r] of [[-22, 14, 21], [22, 14, 21], [0, -16, 21]]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.strokeStyle = b; c.lineWidth = 3; c.beginPath(); c.arc(x, y, r - 7, -2.6, -1.5); c.stroke(); } c.strokeStyle = a; c.lineWidth = 5; c.beginPath(); c.moveTo(0, -36); c.quadraticCurveTo(4, -48, 24, -48); c.quadraticCurveTo(20, -32, 0, -36); c.fill(); }
+  else if (k === 'ruin') { P([-48, 38], [-48, -4], [-36, -4], [-36, -16], [-24, -16], [-24, 6], [-10, 6], [-10, 38]); P([12, 38], [12, -34], [22, -34], [22, -24], [34, -24], [34, -10], [48, -10], [48, 38]); c.fillRect(-48, 34, 96, 6); c.strokeStyle = b; c.lineWidth = 3; for (const y of [10, 22]) { c.beginPath(); c.moveTo(14, y); c.lineTo(46, y); c.moveTo(-46, y + 2); c.lineTo(-12, y + 2); c.stroke(); } }
+  else if (k === 'park') { for (const x of [-28, 26]) { c.beginPath(); c.arc(x, -16, 20, 0, 7); c.fill(); c.fillRect(x - 3.5, 0, 7, 30); } c.fillRect(-16, 12, 30, 6); c.fillRect(-16, 2, 30, 5); c.fillRect(-13, 16, 5, 16); c.fillRect(6, 16, 5, 16); c.fillRect(-48, 32, 96, 6); }
+  else if (k === 'snow') { c.lineWidth = 6; for (let i = 0; i < 6; i++) { c.save(); c.rotate(i * Math.PI / 3); c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -44); c.moveTo(-12, -38); c.lineTo(0, -26); c.lineTo(12, -38); c.stroke(); c.restore(); } }
+  else if (k === 'stream') { c.lineWidth = 8; for (const y of [-26, 0, 26]) { c.beginPath(); c.moveTo(-46, y); for (let i = 0; i < 4; i++) c.quadraticCurveTo(-34 + i * 23, y + (i % 2 ? 15 : -15), -23 + i * 23, y); c.stroke(); } }
+  else if (k === 'dam') { P([-50, -30], [-40, -30], [-18, 36], [-50, 36]); P([50, -30], [40, -30], [18, 36], [50, 36]); P([-36, -20], [36, -20], [17, 36], [-17, 36]); c.strokeStyle = b; c.lineWidth = 4; for (const x of [-9, 0, 9]) { c.beginPath(); c.moveTo(x, -12); c.lineTo(x * .8, 34); c.stroke(); } }
+  else if (k === 'jeep') { P([-44, 18], [-44, -6], [-32, -8], [-26, -32], [20, -32], [26, -8], [46, -4], [46, 18]); c.fillStyle = b; P([-22, -10], [-18, -25], [-4, -25], [-4, -10]); P([2, -10], [2, -25], [14, -25], [18, -10]); c.fillStyle = a; for (const x of [-26, 26]) { c.beginPath(); c.arc(x, 20, 15, 0, 7); c.fill(); c.fillStyle = b; c.beginPath(); c.arc(x, 20, 6, 0, 7); c.fill(); c.fillStyle = a; } }
+  else if (k === 'nuts') { P([-40, 38], [-46, 0], [-34, -10], [34, -10], [46, 0], [40, 38]); for (const [x, y] of [[-22, -18], [0, -18], [22, -18], [-11, -34], [11, -34]]) { c.beginPath(); c.ellipse(x, y, 11, 9, .3, 0, 7); c.fill(); } c.strokeStyle = b; c.lineWidth = 4; c.beginPath(); c.moveTo(-36, -3); c.lineTo(36, -3); c.stroke(); }
   else { P([-50, 36], [-28, -12], [-16, 6], [2, -40], [20, 2], [30, -16], [50, 36]); c.fillStyle = b; P([-7, -18], [2, -40], [11, -20], [4, -14], [-1, -20]); }
 }
 // a round ink stamp
