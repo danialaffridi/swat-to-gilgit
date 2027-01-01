@@ -12,7 +12,7 @@ export function bump(x, y, type, soft = 0) { // height of the small bumps at a p
   return h;
 }
 export class Springs {
-  constructor() { this.h = this.hv = this.p = this.pv = this.r = this.rv = this.vf = this.hit = 0; this.load = 1; this.max = .14; this.w = [0, 0, 0, 0]; this.g = [0, 0, 0, 0]; }
+  constructor() { this.h = this.hv = this.p = this.pv = this.r = this.rv = this.vf = this.hit = 0; this.load = 1; this.max = .14; this.w = [0, 0, 0, 0, 0, 0]; this.g = [0, 0, 0, 0, 0, 0]; }
   still() { this.h = this.hv = this.p = this.pv = this.r = this.rv = this.vf = this.hit = 0; this.load = 1; }
   update(dt, D, K, car, snow) {
     const W = car.wheels, n = W.length; if (!n || dt <= 0) return; const kg = K.kg || 1300, type = D.on === 1 ? D.rt : -1, low = (car.ride || 0) < -.01 ? 1.25 : 1;

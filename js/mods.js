@@ -6,7 +6,7 @@ import { PARTS } from './parts.js';
 export { PARTS };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-const look = (m, p) => BY[p].o[m[p]]?.[4] || null, BY = Object.fromEntries(PARTS.map(p => [p.id, p])), HEAVY = ['truck', 'bus', 'rick'], WINGED = ['r34', 'gt3', 'typer', 'r35', 'evo2', 'm3gtr', 'contgt3', 'agera'], BIKES = ['gearbox', 'brakes', 'tyres', 'weight', 'nitro', 'paint'];
+const look = (m, p) => BY[p].o[m[p]]?.[4] || null, BY = Object.fromEntries(PARTS.map(p => [p.id, p])), HEAVY = ['truck', 'bus', 'movers', 'rick'], WINGED = ['r34', 'gt3', 'typer', 'r35', 'evo2', 'm3gtr', 'contgt3', 'agera'], BIKES = ['gearbox', 'brakes', 'tyres', 'weight', 'nitro', 'paint'];
 // what fits on this vehicle
 // an engine is not offered to the car it came from
 export const same = (id, p, k) => p === 'engine' && BY.engine.o[k]?.[4]?.d === id;

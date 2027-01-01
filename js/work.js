@@ -5,7 +5,7 @@ import { PLACES } from './places.js';
 import { canvas, tex } from './models.js';
 import { rs } from './police.js';
 
-export const SEAT = 1000, START = 1000, PERKM = 1000, TIP = 500, CRASH = 100, SEATS = { bus: 30, hiace: 12 };
+export const SEAT = 1000, START = 1000, PERKM = 1000, TIP = 500, CRASH = 100, SEATS = { bus: 30, movers: 44, hiace: 12 };
 POSES.hail = { ua: [.02, -1, .19], fa: [.3, -1, .02], R: { ua: [.5, .55, .42], fa: [.45, 1, .05] } }; POSES.hail2 = { ...POSES.hail, R: { ua: [.62, .35, .5], fa: [.75, .8, -.2] } };
 const hyp = Math.hypot, turn = (a, b) => { const d = b - a; return d - Math.round(d / 6.28319) * 6.28319; }, clamp = (v, a, b) => v < a ? a : v > b ? b : v, pick = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const nice = s => s.toLowerCase().replace(/(^|\s)\w/g, c => c.toUpperCase());
@@ -50,7 +50,7 @@ export class Work {
   changed() { if (this.seats.length || this.ride) this.clear(); this.say(); }
   hit() { if (this.ride) this.ride.hits++; }
   side(i, l) { const o = this.G.at(i), q = l < 0 ? l - o.hw : l + o.hw; return [o.x + o.dy * q, o.y - o.dx * q, o.z, Math.atan2(o.dy, o.dx)]; }
-  door(back) { const P = this.P, K = this.K(), c = Math.cos(P.h), s = Math.sin(P.h), u = back ? -K.L * .08 : this.bus > 20 ? K.L * .36 : K.L * .1, l = K.W / 2 + .4; return [P.x + c * u - s * l, P.y + s * u + c * l]; }
+  door(back) { const P = this.P, K = this.K(), c = Math.cos(P.h), s = Math.sin(P.h), u = back ? -K.L * .08 : this.bus > 40 ? K.L * .395 : this.bus > 20 ? K.L * .36 : K.L * .1, l = K.W / 2 + .4; return [P.x + c * u - s * l, P.y + s * u + c * l]; }
   tick(dt) {
     const P = this.P, G = this.G; if (!this.ok) return; if (this.off() || P.i >= G.main) { if (this.at || this.c || this.out.length) this.clear(); this.tell(''); return; } dt = Math.min(dt, .05); this.v = Math.abs(P.v);
     for (let k = this.out.length - 1; k >= 0; k--) { const m = this.out[k]; m.move(this, dt); if (hyp(m.x - P.x, m.y - P.y) > 90 || m.t > 50 && hyp(m.x - P.x, m.y - P.y) > 30) { this.out.splice(k, 1); this.back(m); } }

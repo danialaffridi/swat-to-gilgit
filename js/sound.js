@@ -54,6 +54,7 @@ export const ENGINES = {
   hiace: E('3.0L turbo diesel', I4, 2982, 750, 4300, { pipe: 4.0, mute: 1000, rough: .2, tick: .4, diesel: 1.1, turbo: .35, body: [[100, .9], [290, .5]], horn: [360, 450], lv: 1.15 }),
   truck: E('7.7L diesel, inline 6', I6, 7684, 550, 2900, { pipe: 3.0, mute: 1300, rough: .22, tick: .4, diesel: 1.5, turbo: .7, grit: .4, body: [[75, 1], [210, .7], [480, .3]], gears: 6, tune: [[311, 0], [392, .14], [466, .28], [392, .42], [523, .56]], lv: 1.35 }),
   bus: E('7.7L diesel, inline 6', I6, 7684, 580, 2800, { pipe: 4.5, mute: 1000, rough: .16, tick: .35, diesel: 1.3, turbo: .8, body: [[80, 1], [230, .6]], gears: 6, tune: [[392, 0], [311, .2], [392, .4]], lv: 1.3 }),
+  movers: E('7.7L diesel, inline 6', I6, 7684, 580, 2800, { pipe: 4.5, mute: 1000, rough: .16, tick: .35, diesel: 1.3, turbo: .8, body: [[80, 1], [230, .6]], gears: 6, tune: [[392, 0], [311, .2], [392, .4]], lv: 1.3 }),
   rick: E('200cc two-stroke, 1 cylinder', TWO, 200, 950, 3900, { pipe: .9, mute: 2600, rough: .3, tick: .5, body: [[330, .8], [1100, .5]], gears: 4, horn: [620], lv: .9 }),
   bike: E('125cc, 1 cylinder', ONE, 124, 1500, 8500, { pipe: .8, mute: 3000, rough: .25, tick: .4, body: [[420, .7], [1500, .5]], gears: 4, horn: [680], lv: .7 }),
 };
@@ -101,6 +102,7 @@ const VIBE = {
   hiace: { pat: [1.12, .86, 1.08, .94], knock: [1250, .17, .6], hunt: 1.2, wh: [2300, 3800, .02], spool: 1.2, up: .7, dn: .65, sh: [2.6, 1.1] },
   truck: { pat: [1.1, .9, 1.08, .92, 1.05, .95], knock: [900, .22, .55], hunt: 1, wh: [1700, 4300, .07], spool: .9, up: .45, dn: .42, sh: [3.6, 1.4] },
   bus: { pat: [1.06, .94, 1.04, .96], knock: [1050, .15, .6], hunt: .7, wh: [1500, 3600, .06], spool: .8, up: .42, dn: .4, sh: [2.8, 1.1] },
+  movers: { pat: [1.06, .94, 1.04, .96], knock: [1050, .15, .6], hunt: .7, wh: [1500, 3600, .06], spool: .8, up: .42, dn: .4, sh: [2.8, 1.1] },
   rick: { knock: [2700, .06, .3], hunt: 3, up: 1.1, dn: 1.2, sh: [3.4, 1] }, bike: { knock: [3800, .035, .3], hunt: 2.2, up: 1.5, dn: 1.5, sh: [1.2, .4] },
 };
 export const vibe = (id, stage = 0) => fitted(id, stage).v;
@@ -236,6 +238,7 @@ const REAL = {
   hiace: ['van', 0.93, .8, 1.33, [13, -0.2, 0.4, -1.5, -4.1, -5.5]],
   truck: ['heavy', .9, 1.4, 2.11, [7.1, -2.2, 6.1, -2, -1.8, -7.7]],
   bus: ['heavy', 1, .9, 1.87, [5.5, -0.4, 7, -2.2, -3.2, -8.4]],
+  movers: ['heavy', 1, .9, 1.87, [5.5, -0.4, 7, -2.2, -3.2, -8.4]],
   rick: ['rick', 1.05, 1.6, 1.17, [10.2, -2.6, 2.4, -2.4, -2.8, 1.6]],
   bike: ['bike', 1.05, .9, 1.37, [-4.5, -10.1, -0.7, 5.9, 5.9, 3.8]],
 };
@@ -303,7 +306,7 @@ export class Passing {
 }
 
 /* ---------- horns: real ones, each at its own pitch. The truck plays a tune written for this game on a real air horn ---------- */
-const HORN = { alto: ['small', 1], mehran: ['small', .9], cultus: ['small', .96], wagonr: ['small', 1.06], swift: ['nissan', 1.05], vitz: ['toyota', 1.1], corolla: ['toyota', .94], yaris: ['toyota', 1.04], city: ['honda', 1.03], civic: ['honda', 1.1], markx: ['nissan', .95], sportage: ['nissan', 1], tucson: ['nissan', 1.09], grande: ['toyota', .98], camry: ['toyota', .88], corolla09: ['toyota', 1.01], crown97: ['toyota', .9], crown13: ['toyota', .85], haval: ['nissan', .97], typer: ['honda', 1.14], r34: ['nissan', 1.08], p911: ['nissan', 1.17], rs6: ['nissan', .92], mustang: ['jeep', 1.12], agera: ['nissan', 1.2], hellcat: ['jeep', 1.05], r35: ['nissan', 1.04], evo2: ['nissan', .9], sec: ['nissan', .86], m3gtr: ['honda', 1.06], contgt3: ['honda', .88], spur: ['nissan', .82], h2r: ['small', 1.35], gt3: ['honda', .9], fortuner: ['jeep', .92], prado: ['jeep', 1], lc300: ['nissan', .84], revo: ['jeep', 1.08], supra: ['nissan', 1.13], supra4: ['honda', .94], bolan: ['small', .85], hiace: ['jeep', .85], bus: ['bus', 1], rick: ['small', 1.3], bike: ['small', 1.5], truck: ['truck', 1] };
+const HORN = { alto: ['small', 1], mehran: ['small', .9], cultus: ['small', .96], wagonr: ['small', 1.06], swift: ['nissan', 1.05], vitz: ['toyota', 1.1], corolla: ['toyota', .94], yaris: ['toyota', 1.04], city: ['honda', 1.03], civic: ['honda', 1.1], markx: ['nissan', .95], sportage: ['nissan', 1], tucson: ['nissan', 1.09], grande: ['toyota', .98], camry: ['toyota', .88], corolla09: ['toyota', 1.01], crown97: ['toyota', .9], crown13: ['toyota', .85], haval: ['nissan', .97], typer: ['honda', 1.14], r34: ['nissan', 1.08], p911: ['nissan', 1.17], rs6: ['nissan', .92], mustang: ['jeep', 1.12], agera: ['nissan', 1.2], hellcat: ['jeep', 1.05], r35: ['nissan', 1.04], evo2: ['nissan', .9], sec: ['nissan', .86], m3gtr: ['honda', 1.06], contgt3: ['honda', .88], spur: ['nissan', .82], h2r: ['small', 1.35], gt3: ['honda', .9], fortuner: ['jeep', .92], prado: ['jeep', 1], lc300: ['nissan', .84], revo: ['jeep', 1.08], supra: ['nissan', 1.13], supra4: ['honda', .94], bolan: ['small', .85], hiace: ['jeep', .85], bus: ['bus', 1], movers: ['bus', .94], rick: ['small', 1.3], bike: ['small', 1.5], truck: ['truck', 1] };
 // beats and notes (half steps above the horn's own note); two pipes sound together
 const TUNE = [[0, 0], [1, 4], [1.5, 7], [2, 9], [3, 7], [3.5, 4], [4, 5], [5, 9], [5.5, 7], [6, 4], [7, 2], [7.5, 4], [8, 0], [9, -3], [9.5, 0], [10, 2], [11, 4], [11.5, 2], [12, 0], [13, 7], [13.5, 4], [14, 0]], BEAT = .19, BARS = 16;
 const horns = new Map(); export function hornBuffer(c, id) {

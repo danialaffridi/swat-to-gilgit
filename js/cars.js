@@ -51,6 +51,7 @@ export const CARS = {
   bolan: C("Suzuki Bolan", 4, 3.35, 1.787, 1.588, 1.817, 0.27, 33, 2.7, 0.5, 37, 62, 675, 'RWD', '#e9ecee'),
   hiace: C("Toyota HiAce", 4, 4.69, 1.98, 1.962, 2.396, 0.32, 42, 3.7, 0.5, 134, 300, 1850, 'RWD', '#e9ecee'),
   bus: C("Intercity coach", 4, 12, 2.55, 3.523, 6.66, 0.5, 33, 2.4, 0.4, 290, 1100, 12500, 'RWD', '#17508c'),
+  movers: C("Afridi Movers", 4, 12.9, 2.55, 3.74, 6.44, 0.5, 36, 2.7, 0.4, 420, 1900, 15800, 'RWD', '#0b43c6'),
   rick: C("Auto rickshaw", 4, 2.7, 1.612, 1.708, 1.99, 0.2, 17, 2.3, 0.5, 10, 17, 340, 'RWD', '#1f7a4a'),
 };
 Object.assign(SPEC.truck, { n: 'Decorated truck', g: 4, hp: 210, nm: 657, kg: 9200, dr: 'RWD', col: '#c2183a' });
@@ -75,7 +76,7 @@ function racer(k = '#35c13a') {
 }
 
 // how hard it corners, by group, with a few vehicles of their own
-export const GRIP = { 0: 1, 1: 1.03, 2: .93, 3: 1.14, 4: .88, civic: 1.07, grande: 1.04, camry: 1.03, markx: 1.09, crown13: 1.05, r34: 1.22, typer: 1.2, rs6: 1.18, p911: 1.28, gt3: 1.42, agera: 1.34, hellcat: 1.1, r35: 1.3, evo2: 1.13, sec: 1.06, m3gtr: 1.36, contgt3: 1.42, spur: 1.12, h2r: 1.16, 5: 1.1, mehran: .95, bus: .74, truck: .7, rick: .72 };
+export const GRIP = { 0: 1, 1: 1.03, 2: .93, 3: 1.14, 4: .88, civic: 1.07, grande: 1.04, camry: 1.03, markx: 1.09, crown13: 1.05, r34: 1.22, typer: 1.2, rs6: 1.18, p911: 1.28, gt3: 1.42, agera: 1.34, hellcat: 1.1, r35: 1.3, evo2: 1.13, sec: 1.06, m3gtr: 1.36, contgt3: 1.42, spur: 1.12, h2r: 1.16, 5: 1.1, mehran: .95, bus: .74, movers: .76, truck: .7, rick: .72 };
 let blob; export function shadowBlob(L, W) { if (!blob) blob = new THREE.MeshBasicMaterial({ map: tex(canvas(128, 128, x => { x.filter = 'blur(12px)'; x.fillStyle = 'rgba(0,0,0,.85)'; x.fillRect(26, 26, 76, 76); }), false), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); const m = new THREE.Mesh(new THREE.PlaneGeometry(L * 1.45, W * 1.6), blob); m.rotation.x = -Math.PI / 2; m.position.y = .03; m.renderOrder = 1; return m; }
 const paints = {}, newPaint = color => new THREE.MeshPhysicalMaterial({ color, roughness: .34, metalness: .32, clearcoat: 1, clearcoatRoughness: .04, side: THREE.DoubleSide });
 // middle of the lamps on one end: [height, distance from the centre line]

@@ -49,6 +49,7 @@ export const STEER = {
   contgt3: { r: .172, t: .018, race: 1, rim: 'suede', st: '#3fae62', hub: [.092, .062, 5, .1], pad: 'carbon', sp: side(0, .09, .07, 'carbon'), btn: 'race', badge: 'B', pdl: 1 },
   spur: { r: .188, t: .0165, hub: [.062, .058, 2.2, .1], sp: [...side(4, .052, .042, 'gloss'), ...leg(13, .024, .024)], btn: 'round', badge: 'B', ring: 1, pdl: 1 },
   bus: { r: .235, t: .0155, rim: 'plastic', hub: [.07, .056, 2.6, 0], sp: [...side(20, .036, .026), ...side(-38, .036, .026)], btn: 'one', badge: 'horn' },
+  movers: { r: .235, t: .0155, rim: 'plastic', hub: [.07, .056, 2.6, 0], sp: [...side(20, .036, .026), ...side(-38, .036, .026)], btn: 'one', badge: 'horn' },
   truck: { r: .24, t: .0145, rim: 'wrap', hub: [.052, .052, 2, 0], sp: [...side(20, .026, .02, 'silver'), [270, .026, .02, 'silver']], btn: 'none', badge: 'rose' }
 };
 export const steer = id => ({ ...D, ...STEER[id] });

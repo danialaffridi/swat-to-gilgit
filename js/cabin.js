@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { canvas, tex } from './models.js';
 import { wheel } from './steer.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), cl = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, sm = (a, b, x) => { const t = cl((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const OLD = 'mehran corolla prado bolan truck bus', SPORT = 'supra supra4 typer r34 rs6 mustang p911 gt3 agera hellcat r35 evo2 m3gtr contgt3', BEIGE = 'crown97 crown13 lc300 camry grande fortuner markx sportage hiace spur sec', BIG = 'truck bus';
+const OLD = 'mehran corolla prado bolan truck bus movers', SPORT = 'supra supra4 typer r34 rs6 mustang p911 gt3 agera hellcat r35 evo2 m3gtr contgt3', BEIGE = 'crown97 crown13 lc300 camry grande fortuner markx sportage hiace spur sec', BIG = 'truck bus movers';
 const is = (s, id) => s.split(' ').includes(id);
 
 /* ---------- small building helpers ---------- */
@@ -104,7 +104,7 @@ class Panel { // a small Android style screen, or the radio of an old car
 /* ---------- the cabin ---------- */
 // where the glass starts and ends in this body, read from the model itself when it can be
 function measure(id, K, car) {
-  const L = K.L, H = K.H, W = K.W, big = is(BIG, id), van = is('bolan hiace', id); let cx = big ? L / 2 - .12 : van ? L / 2 - .3 : L * .232, cy = big ? H * (id === 'bus' ? .42 : .47) : van ? H * .62 : H * .66;
+  const L = K.L, H = K.H, W = K.W, big = is(BIG, id), van = is('bolan hiace', id); let cx = big ? L / 2 - .12 : van ? L / 2 - .3 : L * .232, cy = big ? H * (id === 'bus' || id === 'movers' ? .42 : .47) : van ? H * .62 : H * .66;
   if (!big && !van) { let mx = -9, my = 0; for (const m of car.body?.children || []) { if (m.role !== 'G') continue; const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) if (Math.abs(a.getZ(i)) < .35 && a.getX(i) > mx) { mx = a.getX(i); my = a.getY(i); } } if (mx > L * .165 && mx < L * .3 && my > H * .55 && my < H * .74) { cx = mx; cy = my; } }
   const e = V(cx - (big ? .95 : van ? .92 : 1.08), 0, W * (big ? .27 : .2)); e.y = big ? cy + .5 : cl(cy + .285, H * .76, H * .84); return { cx, cy: Math.min(cy, e.y - .245), e, hw: W / 2 - .07, hx: e.x + (big ? .8 : .42), hy: e.y + (id === 'truck' ? .47 : big ? .56 : van ? .3 : .235) };
 }
