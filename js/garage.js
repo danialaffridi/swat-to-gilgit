@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { canvas, tex } from './models.js';
 import { CARS, GROUPS, GRIP } from './cars.js';
+import { reach } from './handling.js';
 import { ENGINES, fitted } from './sound.js';
 import { PARTS as ME } from './me.js';
 import { same } from './mods.js';
@@ -13,9 +14,9 @@ export { room } from './room.js';
 /* ---------- figures ---------- */
 export const BOX = { man: 'Manual', auto: 'Automatic', cvt: 'CVT automatic', ags: 'Automatic' };
 // seconds from 0 to 100 km/h, worked out with the same pull the game drives with
-export function zero100(s) { let v = 0, t = 0; while (v < 27.8 && t < 99) { v += s.acc * (1 - (v / s.vmax) ** 2) * .05; t += .05; } return t < 90 ? t : null; }
+export function zero100(s) { const t = reach(s, 27.8); return t < 89 ? t : null; }
 // what the bars show, from the same numbers the game drives with. v = the figure, p = how full the bar is (always: longer is better), d = a change in words
-const to = (s, w) => { let v = 0, t = 0; while (v < w && t < 60) { v += s.acc * (1 - (v / s.vmax) ** 2) * .02; t += .02; } return t; }, one = x => (x = Math.abs(x)) < 9.95 && Math.round(x * 10) % 10 ? x.toFixed(1) : String(Math.round(x)), LOW = 26 / .97, whole = x => String(Math.max(1, Math.round(x)));
+const to = (s, w) => Math.min(60, reach(s, w)), one = x => (x = Math.abs(x)) < 9.95 && Math.round(x * 10) % 10 ? x.toFixed(1) : String(Math.round(x)), LOW = 26 / .97, whole = x => String(Math.max(1, Math.round(x)));
 export function stats(id, s, slow) {
   const g = (GRIP[id] || GRIP[s.g] || .9) * (s.mg || 1), z = to(s, slow ? 16.67 : 27.78), m = 27.78 ** 2 / 33.6 / Math.pow(GRIP[id] || GRIP[s.g] || .9, .8) / (s.mb || 1), pc = v => clamp(v, 3, 100), r = (n, x, p, u, f = one) => ({ n, x, p: pc(p), u, t: f(x) + u });
   const L = [r('Top speed', s.vmax * 3.6, s.vmax * 1.02, ' km/h', x => String(Math.round(Math.abs(x)))), r('Power', s.hp, (s.hp / 900) ** .55 * 100, ' hp', x => String(Math.round(Math.abs(x)))), r(slow ? '0 to 60' : '0 to 100', z, (slow ? 105 : 180) / (z + .35) ** .62, ' s', x => Math.abs(x).toFixed(1)), r('Braking', m, 1200 / m, ' m'), r('Grip in bends', (g - .5) * 75, (g - .5) * 75, '', whole), r('Grip in rain', (g * (1 - .27 * (s.mw ?? 1)) - .35) * 75, (g * (1 - .27 * (s.mw ?? 1)) - .35) * 75, '', whole), r('Grip on snow', (g * (1 - .4 * (s.ms ?? 1)) - .2) * 75, (g * (1 - .4 * (s.ms ?? 1)) - .2) * 75, '', whole), r('Off-road', s.off * 90, s.off * 90, '', whole)];
